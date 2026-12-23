@@ -6,7 +6,7 @@
  * cannot disagree with the tasks they describe.
  */
 
-import { addDays, daysBetween, weekDays } from '../lib/date'
+import { daysBetween, weekDays } from '../lib/date'
 import type { AppState, DayId, Task } from './types'
 
 export type Filters = {
@@ -132,28 +132,31 @@ export function weekStats(state: AppState, anchor: DayId): WeekStats {
  * still in progress, it just does not extend it yet.
  */
 export function currentStreak(state: AppState, today: DayId): number {
+  // Only days that hold something, so an empty one is passed over by itself and
+  // the run has no length limit.
+  const days = [...countByDay(state)]
+    .filter(([day]) => day <= today)
+    .sort(([a], [b]) => b.localeCompare(a))
+
   let streak = 0
-  let cursor = today
-  let inspected = 0
-
-  while (inspected < 366) {
-    const progress = dayProgress(state, cursor)
-
-    if (progress.total === 0) {
-      if (cursor !== today && streak === 0 && inspected > 0) break
-    } else if (progress.complete) {
-      streak += 1
-    } else if (cursor === today) {
-      // In progress, not yet a break.
-    } else {
-      break
-    }
-
-    cursor = addDays(cursor, -1)
-    inspected += 1
+  for (const [day, { total, done }] of days) {
+    if (done === total) streak += 1
+    else if (day !== today) break
   }
-
   return streak
+}
+
+/** What each day that holds anything asked for, and what came of it. */
+function countByDay(state: AppState): Map<DayId, { total: number; done: number }> {
+  const byDay = new Map<DayId, { total: number; done: number }>()
+  for (const task of Object.values(state.tasks)) {
+    if (task.status === 'dropped') continue
+    const entry = byDay.get(task.day) ?? { total: 0, done: 0 }
+    entry.total += 1
+    if (task.status === 'done') entry.done += 1
+    byDay.set(task.day, entry)
+  }
+  return byDay
 }
 
 export type LifetimeStats = {
@@ -164,15 +167,7 @@ export type LifetimeStats = {
 }
 
 export function lifetimeStats(state: AppState): LifetimeStats {
-  const byDay = new Map<DayId, { total: number; done: number }>()
-
-  for (const task of Object.values(state.tasks)) {
-    if (task.status === 'dropped') continue
-    const entry = byDay.get(task.day) ?? { total: 0, done: 0 }
-    entry.total += 1
-    if (task.status === 'done') entry.done += 1
-    byDay.set(task.day, entry)
-  }
+  const byDay = countByDay(state)
 
   let completed = 0
   let perfectDays = 0

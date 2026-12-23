@@ -3,6 +3,7 @@ import { describeRule, dueInstances, occursOn } from './recurrence'
 import { reducer, sortedTasksOf } from './reducer'
 import type { Action } from './reducer'
 import { emptyState } from './types'
+import { migrate } from '../store/migrate'
 import type { AppState, RecurrenceRule } from './types'
 
 const NOW = '2026-08-03T09:00:00.000Z'
@@ -170,6 +171,49 @@ describe('materialise', () => {
       now: NOW,
     })
     expect(state.settings.lastMaterialisedDay).toBe(MONDAY)
+  })
+
+  it('keeps only the record of an instance that is deleted for good', () => {
+    let state = withTemplate({ kind: 'daily' })
+    state = reducer(state, { type: 'materialise', day: MONDAY, now: NOW })
+    const { id } = sortedTasksOf(state, MONDAY)[0]!
+    state = apply(
+      state,
+      { type: 'editTask', id, input: 'Private title #private' },
+      { type: 'setNotes', id, notes: 'Private notes' },
+      { type: 'addSubtask', taskId: id, title: 'Private step' },
+      { type: 'toggleTask', id, now: NOW },
+      { type: 'deleteTask', id },
+    )
+
+    expect(JSON.stringify(state)).not.toMatch(/private/i)
+    expect(dueInstances(state, MONDAY, NOW)).toEqual([])
+  })
+
+  it('knows a moved instance that dates from before instances were named', () => {
+    const before = reducer(withTemplate({ kind: 'weekly', weekdays: [1] }), {
+      type: 'materialise',
+      day: MONDAY,
+      now: NOW,
+    })
+    const [instance] = Object.values(before.tasks)
+    const old = { ...before, tasks: { random: { ...instance, id: 'random' } } }
+    const state = migrate(structuredClone(old))!
+    const [task] = Object.values(state.tasks)
+    const moved = reducer(state, { type: 'moveTask', id: task!.id, toDay: TUESDAY, toIndex: 0 })
+
+    expect(dueInstances(moved, MONDAY, NOW)).toEqual([])
+  })
+
+  it('changes nothing on a day for which nothing is due', () => {
+    // Two tabs on two days would otherwise save in turn for ever.
+    const state = apply(withTemplate({ kind: 'daily' }), {
+      type: 'materialise',
+      day: MONDAY,
+      now: NOW,
+    })
+    const tomorrow = reducer(state, { type: 'materialise', day: TUESDAY, now: NOW })
+    expect(reducer(tomorrow, { type: 'materialise', day: MONDAY, now: NOW })).toBe(tomorrow)
   })
 
   it('deleting a template leaves instances already written', () => {

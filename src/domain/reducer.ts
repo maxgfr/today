@@ -167,8 +167,12 @@ export function reducer(state: AppState, action: Action): AppState {
       if (!removed) return state
       // The record of a repeat is what says "dealt with": without it, opening
       // the day again would write the same task a second time.
-      if (removed.seriesId !== null && state.templates[removed.seriesId]) {
-        return withTask(state, action.id, (task) => ({ ...task, status: 'dropped' }))
+      // Only that record stays; what was written in the task goes.
+      const template = removed.seriesId === null ? undefined : state.templates[removed.seriesId]
+      if (template) {
+        const { id, day, createdAt, seriesId } = removed
+        const record = { ...makeTask(day, '', createdAt, 0), id, seriesId, title: template.title }
+        return withTask(state, id, () => ({ ...record, status: 'dropped' }))
       }
       return { ...state, tasks: rest }
     }
@@ -283,10 +287,9 @@ export function reducer(state: AppState, action: Action): AppState {
 
     case 'materialise': {
       const instances = dueInstances(state, action.day, action.now)
-      if (instances.length === 0) {
-        if (state.settings.lastMaterialisedDay === action.day) return state
-        return { ...state, settings: { ...state.settings, lastMaterialisedDay: action.day } }
-      }
+      // Not even the day is noted: two tabs open on two days would answer each
+      // other's note for ever.
+      if (instances.length === 0) return state
       const tasks = { ...state.tasks }
       let order = orderAtEnd(sortedTasksOf(state, action.day).map((task) => task.order))
       for (const instance of instances) {

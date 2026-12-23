@@ -18,6 +18,7 @@
 
 import { isValidDayId } from '../lib/date'
 import { newId } from '../lib/id'
+import { instanceId } from '../domain/recurrence'
 import { CURRENT_VERSION } from '../domain/types'
 import type {
   AppState,
@@ -70,10 +71,15 @@ const dayOrNull = (value: unknown): string | null => (isValidDayId(value) ? valu
 
 function subtasks(value: unknown): Subtask[] {
   if (!Array.isArray(value)) return []
+  const seen = new Set<string>()
   return value.filter(isObject).flatMap((raw) => {
     const title = str(raw.title).trim()
     if (title === '') return []
-    return [{ id: str(raw.id) || newId(), title, done: bool(raw.done) }]
+    // Two steps with one id would be ticked and deleted together.
+    const own = str(raw.id)
+    const id = own === '' || seen.has(own) ? newId() : own
+    seen.add(id)
+    return [{ id, title, done: bool(raw.done) }]
   })
 }
 
@@ -165,6 +171,23 @@ function collect<T extends { id: string }>(value: unknown, parse: (raw: unknown)
 }
 
 /**
+ * Tasks written by a repeat used to have an id of their own. They get the one
+ * that names the repeat and the day they were written for, so that this day is
+ * still known as dealt with once the task is moved elsewhere.
+ */
+function nameInstances(tasks: Record<string, Task>): Record<string, Task> {
+  const named = { ...tasks }
+  for (const { id, seriesId, carriedFrom, day } of Object.values(tasks)) {
+    if (seriesId === null || id.startsWith(`${seriesId}:`)) continue
+    const name = instanceId(seriesId, carriedFrom ?? day)
+    if (Object.hasOwn(named, name)) continue
+    named[name] = { ...tasks[id]!, id: name }
+    delete named[id]
+  }
+  return named
+}
+
+/**
  * Normalises any stored or imported blob into current state.
  *
  * Returns `null` only when the input is not plausibly this app's data, which is
@@ -187,7 +210,7 @@ export function migrate(input: unknown, now: string = new Date().toISOString()):
 
   return {
     version: CURRENT_VERSION,
-    tasks: collect(input.tasks, (raw) => task(raw, now)),
+    tasks: nameInstances(collect(input.tasks, (raw) => task(raw, now))),
     templates: collect(input.templates, (raw) => template(raw, now)),
     settings: {
       theme: theme(settings.theme),

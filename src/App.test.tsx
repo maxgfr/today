@@ -262,6 +262,17 @@ describe('the day', () => {
   })
 })
 
+describe('completing', () => {
+  it('files two tasks completed in quick succession under Done', async () => {
+    disk.data.set(KEY, list([task('a', 'Alpha'), task('b', 'Bravo', { order: 2048 })]))
+    const tab = await openTab()
+    fireEvent.click(tab.getByRole('button', { name: 'Complete Alpha' }))
+    fireEvent.click(tab.getByRole('button', { name: 'Complete Bravo' }))
+
+    await waitFor(() => expect(tab.getAllByRole('button', { name: 'Put back' })).toHaveLength(2))
+  })
+})
+
 describe('repeats', () => {
   it('shows a repeat added in Settings on today without a reload', async () => {
     const tab = await openTab('#/settings')

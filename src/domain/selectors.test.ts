@@ -13,6 +13,7 @@ import {
 import { reducer, sortedTasksOf } from './reducer'
 import type { Action } from './reducer'
 import { emptyState } from './types'
+import { addDays } from '../lib/date'
 import type { AppState } from './types'
 
 const NOW = '2026-08-03T09:00:00.000Z'
@@ -203,6 +204,20 @@ describe('currentStreak', () => {
     state = day(state, '2026-08-03', 1, 1)
 
     expect(currentStreak(state, '2026-08-03')).toBe(2)
+  })
+
+  it('looks past an empty weekend while today is unfinished', () => {
+    let state = day(emptyState(), '2026-07-31', 1, 1) // Friday
+    state = day(state, MONDAY, 1, 0)
+
+    expect(currentStreak(state, MONDAY)).toBe(1)
+  })
+
+  it('has no longest length', () => {
+    let state = emptyState()
+    for (let i = 0; i < 400; i++) state = day(state, addDays(MONDAY, -i), 1, 1)
+
+    expect(currentStreak(state, MONDAY)).toBe(400)
   })
 
   it('is zero with no history at all', () => {

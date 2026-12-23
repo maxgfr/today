@@ -37,7 +37,7 @@ export function occursOn(rule: RecurrenceRule, startDay: DayId, day: DayId): boo
  * One id per repeat and day. A task moved elsewhere still answers for the day it
  * was written for, and two tabs opening the same day write the same task.
  */
-const instanceId = (templateId: string, day: DayId): string => `${templateId}:${day}`
+export const instanceId = (templateId: string, day: DayId): string => `${templateId}:${day}`
 
 const instanceExists = (state: AppState, templateId: string, day: DayId): boolean =>
   instanceId(templateId, day) in state.tasks ||

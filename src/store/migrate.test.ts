@@ -120,6 +120,20 @@ describe('migrate — repairing', () => {
     expect(Object.values(state!.tasks).map((t) => t.title)).toEqual(['One', 'Two'])
   })
 
+  it('keeps apart two steps that share an id', () => {
+    const subtasks = [
+      { id: 's', title: 'One' },
+      { id: 's', title: 'Two' },
+    ]
+    const state = migrate({
+      version: 1,
+      tasks: [{ id: 'a', title: 'Task', day: MONDAY, subtasks }],
+    })!
+    const after = reducer(state, { type: 'deleteSubtask', taskId: 'a', subtaskId: 's' })
+
+    expect(after.tasks.a!.subtasks.map((step) => step.title)).toEqual(['Two'])
+  })
+
   it('reads tasks as a record or as an array', () => {
     const asRecord = migrate(
       { version: 1, tasks: { a: { id: 'a', title: 'X', day: MONDAY } } },

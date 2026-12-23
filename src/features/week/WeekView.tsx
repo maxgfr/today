@@ -81,7 +81,7 @@ function DayColumn({ day, today }: { day: string; today: string }) {
   const state = useAppState()
   const tasks = useMemo(() => tasksForDay(state, day), [state, day])
   const progress = dayProgress(state, day)
-  const { setNodeRef, isOver } = useDroppable({ id: `day:${day}` })
+  const { setNodeRef, isOver } = useDroppable({ id: `day:${day}`, data: { day } })
 
   const isToday = day === today
 
@@ -144,17 +144,17 @@ export function WeekView({ anchor, today }: { anchor: string; today: string }) {
     if (!over) return
 
     const id = String(active.id)
-    const target = String(over.id)
 
-    // Dropped on empty space in a column: append to that day.
-    if (target.startsWith('day:')) {
-      const toDay = target.slice(4)
+    // Dropped on empty space in a column: append to that day. Asked of the
+    // column and not read from the id, since the id of a task can be anything.
+    const toDay = over.data.current?.day as string | undefined
+    if (toDay !== undefined) {
       dispatch({ type: 'moveTask', id, toDay, toIndex: tasksForDay(state, toDay).length })
       return
     }
 
     // Dropped on another task: take its place.
-    const overTask = state.tasks[target]
+    const overTask = state.tasks[String(over.id)]
     if (!overTask || overTask.id === id) return
 
     // Counted with the moved task still in place, as on the day view: moving

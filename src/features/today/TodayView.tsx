@@ -97,15 +97,15 @@ export function TodayView({
     const linger = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : FLIP_MS
     setLingering((current) => new Set([...current, ...justCompleted]))
 
-    const timer = setTimeout(() => {
+    // Not cancelled by the next change to the list: a second task completed
+    // meanwhile would leave the first one here for good.
+    setTimeout(() => {
       setLingering((current) => {
         const next = new Set(current)
         for (const id of justCompleted) next.delete(id)
         return next
       })
     }, linger)
-
-    return () => clearTimeout(timer)
   }, [open, done])
 
   const listed = useMemo(

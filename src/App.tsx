@@ -87,11 +87,11 @@ function Board() {
 
   // Recurring instances appear when a day is actually opened — never behind
   // your back, and never backfilled onto days already gone. A repeat added or
-  // imported a moment ago counts too, and so does one an undo took back.
+  // imported a moment ago counts too, and so does one an undo brought back.
   useEffect(() => {
     if (status !== 'ready' || day < today) return
     dispatch({ type: 'materialise', day, now: new Date().toISOString() })
-  }, [status, day, today, dispatch, state.templates, state.settings.lastMaterialisedDay])
+  }, [status, day, today, dispatch, state.templates])
 
   const goToDay = useCallback((target: string) => navigate({ name: 'today', day: target }), [])
 

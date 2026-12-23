@@ -223,6 +223,21 @@ describe('undo beside another tab', () => {
     })
   })
 
+  it('keeps a name given there since', () => {
+    const { state, id } = withTask()
+    const renamed = step(state, { type: 'editTask', id, input: 'New name' }, 1000)
+    const after = elsewhere(renamed, { type: 'editTask', id, input: 'Their name' })
+
+    expect(titles(step(after, { type: 'undo' }))).toEqual(['Their name'])
+  })
+
+  it('does not delete a task that was worked on there', () => {
+    const { state, id } = withTask()
+    const after = elsewhere(state, { type: 'setNotes', id, notes: 'Do not lose' })
+
+    expect(titles(step(after, { type: 'undo' }))).toEqual(['Old name'])
+  })
+
   it('does not bring back a task that was deleted there', () => {
     const { state, id } = withTask()
     const renamed = step(state, { type: 'editTask', id, input: 'New name' }, 1000)

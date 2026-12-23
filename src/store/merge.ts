@@ -8,8 +8,7 @@ import type { AppState } from '../domain/types'
  * is now (`theirs`) is what lets a tab save without erasing another tab's work,
  * and what lets undo take back one action without touching anything since.
  *
- * The comparison goes down to the fields of a task and to its steps. When both
- * sides changed the same field, `mine` wins.
+ * The comparison goes down to the fields of a task and to its steps.
  */
 type Entries = Record<string, unknown>
 type Both = (key: string, base: unknown, mine: unknown, theirs: unknown) => unknown
@@ -29,15 +28,15 @@ const byId = (steps: unknown): Entries =>
   Object.fromEntries((steps as { id: string }[]).map((step) => [step.id, step]))
 
 /**
- * `revive` decides what happens to an entry changed here and deleted there. A
- * save keeps it, because what was written must not be lost; undo leaves it
- * deleted, because that was somebody's later wish.
+ * `yields` decides who wins where both sides changed the same thing. A save
+ * does not yield, because what was just written must not be lost. Undo does:
+ * whatever somebody made of it later, an edit or a deletion, stays.
  */
 export function mergeStates(
   base: AppState,
   mine: AppState,
   theirs: AppState,
-  { revive = true } = {},
+  { yields = false } = {},
 ): AppState {
   const merge = (from: Entries, to: Entries, now: Entries, both: Both): Entries => {
     if (same(from, to)) return now
@@ -47,15 +46,20 @@ export function mergeStates(
     for (const key of new Set([...Object.keys(from), ...Object.keys(to)])) {
       const [before, here, there] = [from, to, now].map((side) => Object.hasOwn(side, key))
       if (before === here && same(from[key], to[key])) continue
-      if (!here) delete merged[key]
-      else if (before && there) merged[key] = both(key, from[key], to[key], now[key])
-      else if (!before || revive) merged[key] = to[key]
+      if (here && before && there) merged[key] = both(key, from[key], to[key], now[key])
+      else if (yields && (before !== there || !same(from[key], now[key]))) continue
+      else if (here) merged[key] = to[key]
+      else delete merged[key]
     }
     return merged
   }
 
   const field: Both = (key, from, to, now) =>
-    key === 'subtasks' ? Object.values(merge(byId(from), byId(to), byId(now), entry)) : to
+    key === 'subtasks'
+      ? Object.values(merge(byId(from), byId(to), byId(now), entry))
+      : yields && !same(from, now)
+        ? now
+        : to
   const entry: Both = (_, from, to, now) =>
     merge(from as Entries, to as Entries, now as Entries, field)
 

@@ -29,14 +29,19 @@ type Step = { before: AppState; after: AppState }
 
 /** Applies to `state` only what differs between `from` and `to`. */
 const replay = (from: AppState, to: AppState, state: AppState): AppState =>
-  mergeStates(from, to, state, { revive: false })
+  mergeStates(from, to, state, { yields: true })
 
-/** A repeat that is taken back takes along the tasks it wrote by itself. */
+/** A repeat that is taken back takes along the tasks it wrote, if still untouched. */
 function withoutInstances({ before, after }: Step, state: AppState): AppState {
   const gone = Object.keys(after.templates).filter((id) => !(id in before.templates))
   if (gone.length === 0) return state
   const tasks = Object.entries(state.tasks).filter(
-    ([, task]) => task.seriesId === null || !gone.includes(task.seriesId),
+    ([, { seriesId, status, notes, subtasks }]) =>
+      seriesId === null ||
+      !gone.includes(seriesId) ||
+      status !== 'open' ||
+      notes !== '' ||
+      subtasks.length > 0,
   )
   return { ...state, tasks: Object.fromEntries(tasks) }
 }

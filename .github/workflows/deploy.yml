@@ -30,6 +30,10 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # A version that fails its own tests is not published.
+      - run: pnpm typecheck
+      - run: pnpm test
+
       - run: pnpm build
 
       # A deploy must not be able to ship what CI would have rejected.

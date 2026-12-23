@@ -54,10 +54,15 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'apple-touch-icon-180x180.png'],
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
-        // The page that copies the data of the old address is a page of its own:
-        // always from the network, never answered with the app's.
-        globIgnores: ['move.html'],
-        navigateFallbackDenylist: [/^\/move\.html/],
+        // The page that copies the data of the old address, the pages that explain
+        // the app and what search engines read are not the app: always from the
+        // network, never answered with the app's.
+        globIgnores: ['move.html', 'about/**', 'robots.txt', 'og.png'],
+        navigateFallbackDenylist: [
+          /^\/move\.html/,
+          /^\/about(\/|$)/,
+          /^\/(robots\.txt|sitemap\.xml|og\.png)$/,
+        ],
         // Everything is precached, so a navigation offline resolves from the
         // cache instead of hitting the network and failing.
         navigateFallback: `${BASE}index.html`,

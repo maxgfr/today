@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>How the Today to-do list works, one day at a time</title>
+<meta name="description" content="What Today does with your tasks, why unfinished ones wait for your decision, how repeats and the week view work, where the list is stored, and its limits.">
+<link rel="canonical" href="https://today.maxgfr.fr/about/">
+<link rel="alternate" hreflang="en" href="https://today.maxgfr.fr/about/">
+<link rel="alternate" hreflang="fr" href="https://today.maxgfr.fr/about/fr/">
+<link rel="alternate" hreflang="x-default" href="https://today.maxgfr.fr/about/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Today">
+<meta property="og:title" content="How the Today to-do list works, one day at a time">
+<meta property="og:description" content="What Today does with your tasks, why unfinished ones wait for your decision, how repeats and the week view work, where the list is stored, and its limits.">
+<meta property="og:url" content="https://today.maxgfr.fr/about/">
+<meta property="og:image" content="https://today.maxgfr.fr/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Today","url":"https://today.maxgfr.fr/","description":"What Today does with your tasks, why unfinished ones wait for your decision, how repeats and the week view work, where the list is stored, and its limits.","image":"https://today.maxgfr.fr/og.png","applicationCategory":"ProductivityApplication","operatingSystem":"Any","inLanguage":["en"],"isAccessibleForFree":true,"offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"sameAs":"https://github.com/maxgfr/today","author":{"@type":"Person","name":"Maxime Golfier","url":"https://maxgfr.fr/"}}</script>
+<link rel="icon" href="../favicon.svg">
+<style>
+:root{color-scheme:light dark;--accent:#c42d0e;--bg:#fff;--fg:#17181c;--soft:#5a5d66;--line:#e3e4e8}
+@media (prefers-color-scheme:dark){:root{--accent:color-mix(in oklab,#c42d0e 45%,#fff);--bg:#121317;--fg:#eceded;--soft:#a5a8b1;--line:#2b2d34}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:1.0625rem/1.6 system-ui,sans-serif}
+main,header,footer{max-width:42rem;margin:0 auto;padding:0 1.25rem}header{display:flex;align-items:center;gap:.75rem;padding-top:2rem}
+header img{width:2.5rem;height:2.5rem;border-radius:.5rem}header a.name{color:inherit;font-weight:600;text-decoration:none}header a.lang{margin-left:auto}
+h1{font-size:clamp(1.75rem,1.3rem + 2vw,2.5rem);line-height:1.15;letter-spacing:-.02em;margin:2.5rem 0 1rem;text-wrap:balance}
+h2{font-size:1.25rem;line-height:1.3;margin:2.5rem 0 .5rem}h3{font-size:1.0625rem;margin:1.25rem 0 .25rem}p{margin:.5rem 0;text-wrap:pretty}ul{padding-left:1.25rem}li{margin:.25rem 0}
+a{color:var(--accent);text-underline-offset:.2em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:.25rem}
+a.open{display:inline-block;margin:1.25rem 0;padding:.75rem 1.25rem;border-radius:.625rem;background:var(--accent);color:var(--bg);font-weight:600;text-decoration:none}
+footer{margin-top:3rem;padding-top:1.25rem;padding-bottom:3rem;border-top:1px solid var(--line);color:var(--soft)}
+</style>
+</head>
+<body>
+<header><img src="../favicon.svg" alt="" width="40" height="40"><a class="name" href="../">Today</a><a class="lang" hreflang="fr" lang="fr" href="fr/">En français</a></header>
+<main>
+<h1>A list for the day, and nothing behind it</h1>
+<p>Today is a to-do app built around a single day. Every task belongs to a date. There is no inbox and no “someday” list, so nothing piles up in a corner you never open.</p>
+<p>It runs in your browser, on a computer or a phone, and can be installed from there. After the first visit it works without a connection. You do not create an account, and the list is not sent anywhere.</p>
+<p><a class="open" href="../">Open Today</a></p>
+<h2>Writing the day</h2>
+<p>Type a task and press Enter. You can add a label, a priority and an estimate in the same line: “Call the bank #admin !1 ~20m”. A task can also have steps and notes, and you drag tasks to put them in order.</p>
+<p>Finished tasks leave the list and go to a drawer for that day, where you can still put them back. Changes to the list can be undone.</p>
+<h2>What you did not finish</h2>
+<p>Tasks do not move to the next day by themselves. In the morning, the ones left over are shown with their age, and you decide for each: today, tomorrow, or dropped.</p>
+<h2>Beyond a single day</h2>
+<ul>
+<li>A week view puts seven days side by side, and you drag tasks from one to another.</li>
+<li>A task can repeat every day, on chosen weekdays, or every few days or weeks.</li>
+<li>A statistics page shows what you completed week by week.</li>
+<li>On a computer, most actions have a key. Press ? to see the keys.</li>
+</ul>
+<h2>Where the list is kept</h2>
+<p>In the storage of your browser, on this device. The page is not allowed to connect to any other site, and you can check it in your browser’s network tab. Exporting gives you one readable JSON file, which you can import again here or on another device.</p>
+<h2>Limits</h2>
+<ul>
+<li>No sync. Your phone and your computer each have their own list, unless you move the file yourself.</li>
+<li>Clearing the browser’s data deletes the tasks. Export from time to time.</li>
+<li>No reminders or notifications, and no link with a calendar.</li>
+<li>One person only: a list cannot be shared.</li>
+<li>The interface is in English.</li>
+</ul>
+<h2>Questions</h2>
+<h3>Can I plan something for next month?</h3>
+<p>Yes. Open a task’s details to give it any date. It will be there when you reach that day.</p>
+<h3>What happens if I skip a few days?</h3>
+<p>The unfinished tasks wait, with their age. Days for which you planned nothing do not count against you in the statistics.</p>
+<h3>Can I import tasks from another app?</h3>
+<p>Only from a file in Today’s own JSON format, and importing replaces the current list.</p>
+<h3>Is it free?</h3>
+<p>Yes. Today is open source under the MIT licence, with no ads and no tracking.</p>
+</main>
+<footer>
+<p><a href="https://github.com/maxgfr/today">Source code on GitHub</a>. Made by <a href="https://maxgfr.fr/">Maxime Golfier</a>.</p>
+<p>Other apps: <a href="https://lastdone.maxgfr.fr/">lastdone</a>, <a href="https://kanbo.maxgfr.fr/">Kanbo</a>, <a href="https://tick.maxgfr.fr/">tick</a>, <a href="https://nook.maxgfr.fr/">Nook</a>.</p>
+</footer>
+</body>
+</html>

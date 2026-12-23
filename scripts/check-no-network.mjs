@@ -31,6 +31,17 @@ const ALLOWED_HOSTS = [
   ['github.com', 'the "read the source" link in Settings — an anchor, not a request'],
 ]
 
+// Addresses in the tags and links written for people and search engines: the
+// canonical address, the preview card, the structured data and the about pages.
+// No request goes to any of them. Whole hosts, and only in these documents.
+const DESCRIPTION_HOSTS = ['today.maxgfr.fr', 'schema.org', 'maxgfr.fr']
+const RELATED_APPS = ['lastdone.maxgfr.fr', 'kanbo.maxgfr.fr', 'tick.maxgfr.fr', 'nook.maxgfr.fr']
+const ABOUT_PAGES = ['about/index.html', 'about/fr/index.html']
+const HOSTS_OF = {
+  'index.html': DESCRIPTION_HOSTS,
+  ...Object.fromEntries(ABOUT_PAGES.map((page) => [page, [...DESCRIPTION_HOSTS, ...RELATED_APPS]])),
+}
+
 // Files worth reading. Images and fonts cannot issue requests.
 const SCANNED = new Set(['.js', '.mjs', '.cjs', '.css', '.html', '.json', '.webmanifest'])
 
@@ -57,7 +68,8 @@ async function* walk(dir) {
   }
 }
 
-const isAllowed = (host) =>
+const isAllowed = (host, where) =>
+  HOSTS_OF[where]?.includes(host) ||
   ALLOWED_HOSTS.some(([allowed]) => host === allowed || host.endsWith(`.${allowed}`))
 
 const violations = []
@@ -72,7 +84,7 @@ for await (const path of walk(dist)) {
   const where = relative(dist, path)
 
   for (const [match, host] of source.matchAll(URL_PATTERN)) {
-    if (!isAllowed(host.toLowerCase())) violations.push(`${where}: external origin ${match}`)
+    if (!isAllowed(host.toLowerCase(), where)) violations.push(`${where}: external origin ${match}`)
   }
 
   for (const [match] of source.matchAll(FETCH_LITERAL)) {

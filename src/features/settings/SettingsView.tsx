@@ -277,6 +277,14 @@ export function SettingsView({ today }: { today: string }) {
             </a>
             .
           </p>
+          <p className="mt-3">
+            <a
+              href="./about/"
+              className="text-ink underline decoration-accent decoration-2 underline-offset-4 hover:text-accent"
+            >
+              What Today does, and its limits
+            </a>
+          </p>
         </section>
       </div>
     </Overlay>

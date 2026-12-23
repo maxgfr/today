@@ -3,7 +3,7 @@
 **Your day, one list.** A to-do app for what you are doing _today_ — offline-first, and private in
 the only way that counts: there is no server to send anything to.
 
-**[maxgfr.github.io/today](https://maxgfr.github.io/today)**
+**[today.maxgfr.fr](https://today.maxgfr.fr/)**
 
 ![The day view, light theme](docs/screenshots/today-light.png)
 
@@ -111,7 +111,7 @@ it had to leave out.
 
 ```bash
 pnpm install
-pnpm dev        # http://localhost:5173/today/
+pnpm dev        # http://localhost:5173/
 pnpm verify     # typecheck, lint, tests, build, privacy gate
 ```
 

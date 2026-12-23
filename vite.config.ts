@@ -4,10 +4,9 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// Project pages live under https://<user>.github.io/today/, so every asset URL
-// must be prefixed. Routing is hash-based, which keeps deep links working
-// without a 404 fallback.
-const BASE = '/today/'
+// The site has its own domain, https://today.maxgfr.fr/, and sits at its root.
+// Routing is hash-based, which keeps deep links working without a 404 fallback.
+const BASE = '/'
 
 // The privacy promise, enforced by the browser rather than asserted in a README.
 // `connect-src 'self'` is what makes it real: even a dependency that decided to
@@ -55,6 +54,10 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'apple-touch-icon-180x180.png'],
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // The page that copies the data of the old address is a page of its own:
+        // always from the network, never answered with the app's.
+        globIgnores: ['move.html'],
+        navigateFallbackDenylist: [/^\/move\.html/],
         // Everything is precached, so a navigation offline resolves from the
         // cache instead of hitting the network and failing.
         navigateFallback: `${BASE}index.html`,

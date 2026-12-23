@@ -24,7 +24,7 @@ const ALLOWED_HOSTS = [
   ['tailwindcss.com', 'license banner comment at the top of the generated stylesheet'],
   ['bit.ly', 'Workbox console.warn documentation link (bit.ly/wb-precache)'],
   ['w3.org', 'XML/SVG namespace declarations, never dereferenced'],
-  ['maxgfr.github.io', "the app's own canonical address in meta tags and the manifest"],
+  ['maxgfr.github.io', 'the old address, which move.html opens in a window to copy its data'],
   // An <a href> is navigation the user chooses to perform, not the app opening
   // a connection. The CSP's form-action/connect-src still block everything else,
   // and the FETCH_LITERAL check below would catch it if this ever became a fetch.

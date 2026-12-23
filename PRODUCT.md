@@ -9,7 +9,7 @@ web
 ## Stack
 
 Confirmed by the user: Vite + React 19 + TypeScript, Tailwind v4, `vite-plugin-pwa`. Deployed as a
-static build to GitHub Pages at `https://maxgfr.github.io/today` under the base path `/today/`.
+static build to GitHub Pages at `https://today.maxgfr.fr/`, at the root of its own domain.
 Routing is hash-based so the host never needs a 404 fallback. No backend exists and none may be
 introduced.
 

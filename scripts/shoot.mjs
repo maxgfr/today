@@ -15,7 +15,7 @@ import { chromium } from 'playwright'
 import { mkdir } from 'node:fs/promises'
 import process from 'node:process'
 
-const BASE = process.argv[2] ?? 'http://localhost:4173/today/'
+const BASE = process.argv[2] ?? 'http://localhost:4173/'
 const OUT = 'docs/screenshots'
 
 const day = (offset) => {

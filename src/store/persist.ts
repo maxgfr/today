@@ -19,7 +19,7 @@ import { emptyState } from '../domain/types'
 
 const KEY = 'app-state'
 const DEBOUNCE_MS = 250
-/** Carries the site's name: every page of maxgfr.github.io shares this namespace. */
+/** Carries the site's name: other sites shared this namespace at the old address. */
 const CHANNEL = 'today:saved'
 
 /**

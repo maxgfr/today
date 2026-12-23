@@ -67,9 +67,8 @@ async function transact<T>(
     let result: T
     let failure: unknown
 
-    // A write is only stored once its transaction commits: a full quota (this
-    // origin, maxgfr.github.io, is shared by many apps) aborts it after the
-    // request itself has already succeeded.
+    // A write is only stored once its transaction commits: a full quota aborts
+    // it after the request itself has already succeeded.
     tx.oncomplete = () => resolve(result)
     tx.onabort = () => reject(failure ?? tx.error ?? new Error('The write was refused'))
     try {

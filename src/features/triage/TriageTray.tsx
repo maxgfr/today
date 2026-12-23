@@ -37,21 +37,21 @@ export function TriageTray({ today }: { today: string }) {
           <button
             type="button"
             onClick={() => dispatch({ type: 'triageAll', decision: 'keep', today })}
-            className="board-label underline underline-offset-4 hover:no-underline"
+            className="board-label py-2 underline underline-offset-4 hover:no-underline"
           >
             Keep all
           </button>
           <button
             type="button"
             onClick={() => dispatch({ type: 'triageAll', decision: 'drop', today })}
-            className="board-label underline underline-offset-4 hover:no-underline"
+            className="board-label py-2 underline underline-offset-4 hover:no-underline"
           >
             Drop all
           </button>
           <button
             type="button"
             onClick={() => dispatch({ type: 'dismissTriage', today })}
-            className="board-label underline underline-offset-4 hover:no-underline"
+            className="board-label py-2 underline underline-offset-4 hover:no-underline"
           >
             Not now
           </button>
@@ -68,7 +68,10 @@ export function TriageTray({ today }: { today: string }) {
               {ageLabel(task.carriedFrom ?? task.day, today)}
             </span>
 
-            <span className="min-w-0 flex-1 truncate text-row">{task.title}</span>
+            {/* Whole, never cut: nobody can decide about a title they cannot read. */}
+            <span dir="auto" className="min-w-32 flex-1 text-left text-row wrap-anywhere">
+              {task.title}
+            </span>
 
             <span className="board-label hidden shrink-0 text-ink-muted sm:inline">
               {relativeDayLabel(task.day, today)}

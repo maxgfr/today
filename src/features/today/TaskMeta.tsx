@@ -36,7 +36,7 @@ export function TaskMeta({ task, today }: { task: Task; today: string }) {
   const age = task.carriedFrom === null ? null : ageLabel(task.carriedFrom, today)
 
   return (
-    <div className="flex shrink-0 items-center gap-2.5">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 sm:justify-end">
       {age !== null && age !== '0d' && (
         <span
           className="board-quantity text-accent"
@@ -47,7 +47,7 @@ export function TaskMeta({ task, today }: { task: Task; today: string }) {
       )}
 
       {task.tags.map((tag) => (
-        <span key={tag} className="board-label text-ink-muted">
+        <span key={tag} className="board-label text-ink-muted wrap-anywhere">
           #{tag}
         </span>
       ))}

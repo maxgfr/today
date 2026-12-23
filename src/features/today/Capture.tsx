@@ -51,13 +51,14 @@ export function Capture({ day, ref }: { day: string; ref?: Ref<CaptureHandle> })
       }}
       className="border-b border-rule"
     >
-      <div className="flex items-center gap-3 px-3 py-4 sm:gap-4 sm:px-4">
+      <div className="flex flex-wrap items-center gap-3 px-3 py-4 sm:gap-4 sm:px-4">
         <span aria-hidden="true" className="w-6 shrink-0 text-right text-accent">
           <Icon name="arrowRight" size={18} />
         </span>
 
         <input
           ref={input}
+          dir="auto"
           value={value}
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={(event) => {
@@ -73,11 +74,11 @@ export function Capture({ day, ref }: { day: string; ref?: Ref<CaptureHandle> })
           autoComplete="off"
           autoCapitalize="sentences"
           spellCheck={false}
-          className="min-w-0 flex-1 text-row placeholder:text-ink-muted"
+          className="min-w-40 flex-1 text-left text-row placeholder:text-ink-muted"
         />
 
         {showsEcho && (
-          <div className="flex shrink-0 items-center gap-2.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2.5 wrap-anywhere">
             {parsed.tags.map((tag) => (
               <span key={tag} className="board-label text-ink-muted">
                 #{tag}

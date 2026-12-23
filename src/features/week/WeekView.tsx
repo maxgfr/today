@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import {
   DndContext,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCorners,
   useDroppable,
   useSensor,
@@ -62,8 +63,9 @@ const WeekTask = ({ task }: { task: Task }) => {
           type="button"
           {...attributes}
           {...listeners}
+          dir="auto"
           aria-label={`Move ${task.title} to another day`}
-          className={`min-w-0 flex-1 cursor-grab text-left text-[0.8125rem] leading-snug active:cursor-grabbing ${
+          className={`min-w-0 flex-1 cursor-grab py-1 text-left text-[0.8125rem] leading-snug wrap-anywhere select-none active:cursor-grabbing ${
             done ? 'text-ink-muted line-through decoration-accent' : 'text-ink'
           }`}
         >
@@ -82,7 +84,6 @@ function DayColumn({ day, today }: { day: string; today: string }) {
   const { setNodeRef, isOver } = useDroppable({ id: `day:${day}` })
 
   const isToday = day === today
-  const isPast = day < today
 
   return (
     <div className="flex min-w-0 flex-col">
@@ -94,9 +95,7 @@ function DayColumn({ day, today }: { day: string; today: string }) {
         }`}
       >
         <span className="board-label">{formatShortWeekday(day)}</span>
-        <span className={`board-label tabular ${isPast ? 'text-rule' : 'text-ink-muted'}`}>
-          {fromDayId(day).getDate()}
-        </span>
+        <span className="board-label tabular text-ink-muted">{fromDayId(day).getDate()}</span>
       </button>
 
       <div
@@ -134,7 +133,10 @@ export function WeekView({ anchor, today }: { anchor: string; today: string }) {
   const days = useMemo(() => weekDays(week), [week])
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    // A finger has to scroll this rail as well, so it picks a task up by resting
+    // on it; moving at once stays a scroll.
+    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
 
@@ -155,7 +157,9 @@ export function WeekView({ anchor, today }: { anchor: string; today: string }) {
     const overTask = state.tasks[target]
     if (!overTask || overTask.id === id) return
 
-    const siblings = tasksForDay(state, overTask.day).filter((task) => task.id !== id)
+    // Counted with the moved task still in place, as on the day view: moving
+    // down inside a day has to land after the task it was dropped on.
+    const siblings = tasksForDay(state, overTask.day)
     dispatch({
       type: 'moveTask',
       id,
@@ -188,6 +192,7 @@ export function WeekView({ anchor, today }: { anchor: string; today: string }) {
     >
       <p className="board-label mb-5 text-ink-muted">
         Drag anything onto another day. Pick a day to open it.
+        <span className="hidden pointer-coarse:inline"> Hold a task to pick it up.</span>
       </p>
 
       <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={onDragEnd}>

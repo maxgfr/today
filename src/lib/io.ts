@@ -25,7 +25,29 @@ export function serialise(state: AppState, now = new Date()): string {
 }
 
 export type ImportResult =
-  { ok: true; state: AppState; taskCount: number } | { ok: false; reason: string }
+  | {
+      ok: true
+      state: AppState
+      taskCount: number
+      /** Rows too damaged to keep. */ skipped: number
+    }
+  | { ok: false; reason: string }
+
+/** Records held by a file, whether it stores them as an array or by id. */
+const count = (value: unknown): number =>
+  typeof value === 'object' && value !== null ? Object.keys(value).length : 0
+
+/**
+ * Stricter than `migrate`, because the answer replaces everything: plenty of
+ * JSON files have a `version`, and none of them should empty someone's list.
+ */
+const isExport = (file: unknown): file is { tasks: object; templates?: unknown } =>
+  typeof file === 'object' &&
+  file !== null &&
+  'tasks' in file &&
+  typeof file.tasks === 'object' &&
+  file.tasks !== null &&
+  (!('app' in file) || file.app === 'today')
 
 export function deserialise(text: string): ImportResult {
   let parsed: unknown
@@ -35,15 +57,17 @@ export function deserialise(text: string): ImportResult {
     return { ok: false, reason: 'That file is not valid JSON.' }
   }
 
-  const state = migrate(parsed)
-  if (state === null) {
+  const state = isExport(parsed) ? migrate(parsed) : null
+  if (!isExport(parsed) || state === null) {
     return {
       ok: false,
       reason: 'That does not look like a Today export, or it came from a newer version.',
     }
   }
 
-  return { ok: true, state, taskCount: Object.keys(state.tasks).length }
+  const taskCount = count(state.tasks)
+  const skipped = count(parsed.tasks) + count(parsed.templates) - taskCount - count(state.templates)
+  return { ok: true, state, taskCount, skipped }
 }
 
 export function downloadJson(contents: string, filename: string): void {

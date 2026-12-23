@@ -45,7 +45,7 @@ export function UpdatePrompt() {
   return (
     <div
       aria-live="polite"
-      className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-4 sm:justify-end sm:pr-6"
+      className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:justify-end sm:pr-6"
     >
       <div className="animate-rise flex w-full max-w-md items-center gap-3 border-2 border-rule-strong bg-surface px-4 py-3">
         <span aria-hidden="true" className="shrink-0 text-accent">

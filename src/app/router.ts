@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { isValidDayId, today } from '../lib/date'
 import type { DayId } from '../domain/types'
 
@@ -48,16 +48,24 @@ export function navigate(route: Route): void {
   if (window.location.hash !== hash) window.location.hash = hash
 }
 
-export function useRoute(): Route {
-  const [route, setRoute] = useState(() => parseHash(window.location.hash))
+/**
+ * `day` is the current day. It is a parameter because `#/` means "today": left
+ * open past midnight, the same address has to become the next day.
+ */
+export function useRoute(day: DayId): Route {
+  const [hash, setHash] = useState(() => window.location.hash)
 
   useEffect(() => {
-    const sync = () => setRoute(parseHash(window.location.hash))
+    const sync = () => setHash(window.location.hash)
     window.addEventListener('hashchange', sync)
     return () => window.removeEventListener('hashchange', sync)
   }, [])
 
-  return route
+  return useMemo(() => {
+    const route = parseHash(hash)
+    const isRoot = route.name === 'today' && !hash.startsWith('#/day/')
+    return isRoot ? { name: 'today', day } : route
+  }, [hash, day])
 }
 
 /** Closing an overlay returns to the day, never to an arbitrary history entry. */

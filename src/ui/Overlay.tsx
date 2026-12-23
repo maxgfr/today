@@ -11,7 +11,8 @@ import { IconButton } from './Button'
  * are about to come back to the same spot, which you are not.
  *
  * Escape closes. Focus moves to the panel on open so the keyboard follows the
- * eye, and returns to whatever opened it on close.
+ * eye; giving it back on close is up to the board, whose buttons are only
+ * mounted again by then.
  */
 export function Overlay({
   title,
@@ -26,23 +27,28 @@ export function Overlay({
 }) {
   const panel = useRef<HTMLDivElement>(null)
 
+  // Callers pass a new function on every render; the effect below must not run
+  // again for it, or each change made in here would throw the focus back up.
+  const close = useRef(onClose)
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null
+    close.current = onClose
+  })
+
+  useEffect(() => {
     panel.current?.focus()
 
     const onKeyDown = (event: KeyboardEvent) => {
+      // Escape belongs to a dialog first, and to a field that has used it.
+      if (event.defaultPrevented || document.querySelector('dialog[open]')) return
       if (event.key === 'Escape') {
         event.preventDefault()
-        onClose()
+        close.current()
       }
     }
 
     document.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('keydown', onKeyDown)
-      opener?.focus?.()
-    }
-  }, [onClose])
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   return (
     <div

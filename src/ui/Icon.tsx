@@ -36,8 +36,8 @@ const paths = {
       <path d="M15.5 15.5 21 21" />
     </>
   ),
-  undo: <path d="M9 6 3 12l6 6M3 12h11a6 6 0 0 1 0 12h-2" />,
-  redo: <path d="M15 6l6 6-6 6M21 12H10a6 6 0 0 0 0 12h2" />,
+  undo: <path d="M9 6 3 12l6 6M3 12h12a4.5 4.5 0 0 1 0 9h-3" />,
+  redo: <path d="M15 6l6 6-6 6M21 12H9a4.5 4.5 0 0 0 0 9h3" />,
   week: (
     <>
       <path d="M3 4h18v16H3z" />

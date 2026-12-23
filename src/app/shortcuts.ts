@@ -26,6 +26,14 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 /**
+ * True inside a one-line field that holds text. That text is not in the app's
+ * history yet, so ⌘Z there has to be the browser's own undo: ours would take
+ * back an earlier change, out of sight, and leave the typo.
+ */
+const holdsDraft = (target: EventTarget | null): boolean =>
+  target instanceof HTMLInputElement && target.type === 'text' && target.value !== ''
+
+/**
  * The keyboard layer.
  *
  * Two tiers, and the split matters: anything with a modifier works everywhere,
@@ -45,6 +53,7 @@ export function useShortcuts(handlers: ShortcutHandlers): void {
       }
 
       if (modifier && event.key.toLowerCase() === 'z') {
+        if (holdsDraft(event.target)) return
         event.preventDefault()
         if (event.shiftKey) handlers.redo()
         else handlers.undo()
@@ -59,6 +68,8 @@ export function useShortcuts(handlers: ShortcutHandlers): void {
       }
 
       if (modifier || event.altKey || isTyping(event.target)) return
+      // The board behind an open dialog is out of reach, for letters too.
+      if (event.key !== '?' && document.querySelector('dialog[open]')) return
 
       switch (event.key) {
         case 'n':

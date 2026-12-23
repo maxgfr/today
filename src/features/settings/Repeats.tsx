@@ -75,7 +75,10 @@ export function Repeats({ today }: { today: string }) {
               key={template.id}
               className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-rule py-3"
             >
-              <span className={`min-w-0 flex-1 ${template.active ? '' : 'text-ink-muted'}`}>
+              <span
+                dir="auto"
+                className={`min-w-32 flex-1 text-left wrap-anywhere ${template.active ? '' : 'text-ink-muted'}`}
+              >
                 {template.title}
               </span>
               <span className="board-label text-ink-muted">{describeRule(template.rule)}</span>
@@ -149,7 +152,7 @@ export function Repeats({ today }: { today: string }) {
                 return (
                   <label
                     key={weekday.value}
-                    className={`board-label flex size-8 cursor-pointer items-center justify-center border-2 transition-colors ${
+                    className={`board-label flex size-8 cursor-pointer items-center justify-center border-2 outline-offset-2 outline-accent transition-colors has-focus-visible:outline-3 pointer-coarse:size-9 ${
                       on
                         ? 'border-accent bg-accent text-accent-ink'
                         : 'border-rule text-ink-muted hover:border-ink'
@@ -187,7 +190,7 @@ export function Repeats({ today }: { today: string }) {
                 max={365}
                 value={interval}
                 onChange={(event) => setInterval(Number(event.target.value))}
-                className="tabular w-16 border-b-2 border-rule py-1 text-center focus:border-accent"
+                className="tabular w-16 border-b-2 border-rule py-1 text-center pointer-coarse:text-base focus:border-accent"
               />
               <label className="sr-only" htmlFor="repeat-unit">
                 Unit
@@ -196,7 +199,7 @@ export function Repeats({ today }: { today: string }) {
                 id="repeat-unit"
                 value={unit}
                 onChange={(event) => setUnit(event.target.value as 'day' | 'week')}
-                className="board-label border-b-2 border-rule bg-transparent py-1 focus:border-accent"
+                className="board-label border-b-2 border-rule bg-transparent py-1 focus:border-accent pointer-coarse:text-base!"
               >
                 <option value="day">days</option>
                 <option value="week">weeks</option>

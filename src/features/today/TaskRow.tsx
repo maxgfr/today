@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { useDispatch } from '../../store/context'
@@ -39,6 +39,7 @@ export function TaskRow({
   const [editing, setEditing] = useState(false)
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState('')
+  const initialDraft = useRef('')
 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: task.id,
@@ -47,19 +48,22 @@ export function TaskRow({
   const done = task.status === 'done'
 
   const startEditing = () => {
-    setDraft(
-      formatInput({
-        title: task.title,
-        tags: task.tags,
-        priority: task.priority,
-        estimateMin: task.estimateMin,
-      }),
-    )
+    initialDraft.current = formatInput({
+      title: task.title,
+      tags: task.tags,
+      priority: task.priority,
+      estimateMin: task.estimateMin,
+    })
+    setDraft(initialDraft.current)
     setEditing(true)
   }
 
   const commit = () => {
-    if (parseInput(draft).title !== '') dispatch({ type: 'editTask', id: task.id, input: draft })
+    // Untouched text is not an edit: reading it back could still change a title
+    // that happens to contain a marker.
+    if (draft !== initialDraft.current && parseInput(draft).title !== '') {
+      dispatch({ type: 'editTask', id: task.id, input: draft, exact: true })
+    }
     setEditing(false)
   }
 
@@ -90,6 +94,10 @@ export function TaskRow({
       dispatch({ type: 'setPriority', id: task.id, priority: 0 })
     } else if (event.key === 'Backspace' || event.key === 'Delete') {
       event.preventDefault()
+      // The row is about to go; its neighbour takes the focus, not the page.
+      const row = event.currentTarget.closest('li')
+      const neighbour = row?.nextElementSibling ?? row?.previousElementSibling
+      neighbour?.querySelector('button')?.focus()
       dispatch({ type: 'deleteTask', id: task.id })
     }
   }
@@ -132,6 +140,7 @@ export function TaskRow({
           {editing ? (
             <input
               autoFocus
+              dir="auto"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               onBlur={commit}
@@ -150,8 +159,9 @@ export function TaskRow({
           ) : (
             <button
               type="button"
+              dir="auto"
               onClick={startEditing}
-              className={`min-w-0 flex-1 text-left text-row transition-colors sm:truncate ${
+              className={`min-w-0 flex-1 text-left text-row wrap-anywhere transition-colors sm:truncate ${
                 done ? 'text-ink-muted line-through decoration-accent decoration-2' : 'text-ink'
               }`}
             >
@@ -169,10 +179,10 @@ export function TaskRow({
               device never hovers, so gating the controls on it would leave a
               phone with no way to reorder a day at all. */}
           {!editing && (
-            <div className="flex shrink-0 items-center gap-2.5">
+            <div className="flex min-w-0 items-center gap-2.5 sm:max-w-3/5 sm:shrink-0">
               <TaskMeta task={task} today={today} />
 
-              <div className="ml-auto flex items-center">
+              <div className="ml-auto flex shrink-0 items-center">
                 <IconButton
                   icon={open ? 'minus' : 'note'}
                   size={15}
@@ -182,7 +192,7 @@ export function TaskRow({
                   className={
                     open || task.subtasks.length > 0 || task.notes !== ''
                       ? ''
-                      : 'sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:focus-visible:opacity-100'
+                      : 'sm:pointer-fine:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:focus-visible:opacity-100'
                   }
                 />
                 <button
@@ -190,7 +200,7 @@ export function TaskRow({
                   {...attributes}
                   {...listeners}
                   aria-label={`Reorder ${task.title}`}
-                  className="flex size-11 cursor-grab touch-none items-center justify-center text-ink-muted active:cursor-grabbing sm:size-9 sm:text-rule sm:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                  className="flex size-11 cursor-grab touch-none items-center justify-center text-ink-muted active:cursor-grabbing sm:size-9 sm:pointer-fine:opacity-0 sm:transition-opacity sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                 >
                   <Icon name="grip" size={16} />
                 </button>

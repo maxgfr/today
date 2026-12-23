@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { StoreProvider } from './store/StoreProvider'
 import { useAppState, useDispatch, useStore } from './store/context'
 import { useToday } from './app/useToday'
@@ -21,13 +21,34 @@ import { UpdatePrompt } from './features/pwa/UpdatePrompt'
 import { IconButton } from './ui/Button'
 import { Icon } from './ui/Icon'
 
+const PROBLEMS = {
+  unreadable:
+    'Your saved list could not be read. Nothing has been changed on this device, and what you write now will not be saved. Reload the page to try again.',
+  'unknown-format':
+    'Your saved list is in a form this version of Today cannot read, most likely from a newer one. It has been left untouched, and what you write now will not be saved. Reload the page to update.',
+}
+
+function Alert({ children }: { children: ReactNode }) {
+  return (
+    <p
+      role="alert"
+      className="mb-6 flex items-start gap-2.5 border-2 border-accent px-4 py-3 text-[0.9375rem]"
+    >
+      <span className="mt-0.5 shrink-0 text-accent">
+        <Icon name="offline" size={16} />
+      </span>
+      <span>{children}</span>
+    </p>
+  )
+}
+
 function Board() {
   const state = useAppState()
   const dispatch = useDispatch()
-  const { status, canUndo, canRedo, saveFailed } = useStore()
+  const { status, canUndo, canRedo, saveFailed, problem } = useStore()
 
   const today = useToday()
-  const route = useRoute()
+  const route = useRoute(today)
 
   const [filters, setFilters] = useState<Filters>(noFilters)
   const [paletteOpen, setPaletteOpen] = useState(false)
@@ -65,13 +86,38 @@ function Board() {
   }, [status])
 
   // Recurring instances appear when a day is actually opened — never behind
-  // your back, and never backfilled onto days already gone.
+  // your back, and never backfilled onto days already gone. A repeat added or
+  // imported a moment ago counts too, and so does one an undo took back.
   useEffect(() => {
     if (status !== 'ready' || day < today) return
     dispatch({ type: 'materialise', day, now: new Date().toISOString() })
-  }, [status, day, today, dispatch])
+  }, [status, day, today, dispatch, state.templates, state.settings.lastMaterialisedDay])
 
   const goToDay = useCallback((target: string) => navigate({ name: 'today', day: target }), [])
+
+  // The capture field only exists on the day view, so from anywhere else the
+  // wish to write is remembered until that view is there.
+  const wantsCapture = useRef(false)
+  const writeTask = useCallback(() => {
+    if (capture.current) return capture.current.focus()
+    wantsCapture.current = true
+    goToDay(today)
+  }, [goToDay, today])
+
+  // Coming back from an overlay, the keyboard returns to the button that opened
+  // it. Without scrolling: it sits at the foot of the page.
+  const previousRoute = useRef(route.name)
+  useEffect(() => {
+    const from = previousRoute.current
+    previousRoute.current = route.name
+    if (route.name !== 'today') return
+    if (wantsCapture.current) {
+      wantsCapture.current = false
+      capture.current?.focus()
+    } else if (from !== 'today') {
+      document.querySelector<HTMLElement>(`[data-opens="${from}"]`)?.focus({ preventScroll: true })
+    }
+  }, [route])
 
   const commands = useMemo<Command[]>(
     () => [
@@ -82,7 +128,8 @@ function Board() {
         keys: 'N',
         run: () => {
           goToDay(today)
-          setTimeout(() => capture.current?.focus(), 0)
+          // After the palette has handed the focus back.
+          setTimeout(writeTask, 0)
         },
       },
       {
@@ -154,14 +201,14 @@ function Board() {
         run: () => setHelpOpen(true),
       },
     ],
-    [day, today, goToDay, dispatch, undo, redo, state.settings.theme],
+    [day, today, goToDay, writeTask, dispatch, undo, redo, state.settings.theme],
   )
 
   useShortcuts(
     useMemo(
       () => ({
         openPalette: () => setPaletteOpen(true),
-        focusCapture: () => capture.current?.focus(),
+        focusCapture: writeTask,
         undo,
         redo,
         openWeek: () => navigate({ name: 'week', anchor: day }),
@@ -172,7 +219,7 @@ function Board() {
         nextDay: () => goToDay(addDays(day, 1)),
         goToToday: () => goToDay(today),
       }),
-      [day, today, goToDay, undo, redo],
+      [day, today, goToDay, writeTask, undo, redo],
     ),
   )
 
@@ -180,9 +227,33 @@ function Board() {
     return <div className="min-h-dvh" aria-busy="true" />
   }
 
-  if (route.name === 'week') return <WeekView anchor={route.anchor} today={today} />
-  if (route.name === 'stats') return <StatsView today={today} />
-  if (route.name === 'settings') return <SettingsView today={today} />
+  // Commands, the key map and what undo announces work on every surface.
+  const everywhere = (
+    <>
+      <p aria-live="polite" className="sr-only">
+        {announcement}
+      </p>
+      {paletteOpen && (
+        <CommandPalette
+          commands={commands}
+          onClose={() => setPaletteOpen(false)}
+          onOpenTask={goToDay}
+        />
+      )}
+      {helpOpen && <HelpPanel onClose={() => setHelpOpen(false)} />}
+    </>
+  )
+
+  if (route.name !== 'today') {
+    return (
+      <>
+        {route.name === 'week' && <WeekView anchor={route.anchor} today={today} />}
+        {route.name === 'stats' && <StatsView today={today} />}
+        {route.name === 'settings' && <SettingsView today={today} />}
+        {everywhere}
+      </>
+    )
+  }
 
   const showTriage = day === today && needsTriage(state, today)
 
@@ -191,22 +262,15 @@ function Board() {
     // centre of the screen instead of clinging to the top with half the viewport
     // empty below it, and a long one still scrolls from the top without the
     // clipping that centred flex children are famous for.
-    <div className="flex min-h-dvh flex-col">
+    <div className="flex min-h-[calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom))] flex-col">
       <div className="mx-auto my-auto w-full max-w-3xl px-5 py-10 sm:px-8 sm:py-14">
         {saveFailed && (
-          <p
-            role="alert"
-            className="mb-6 flex items-start gap-2.5 border-2 border-accent px-4 py-3 text-[0.9375rem]"
-          >
-            <span className="mt-0.5 shrink-0 text-accent">
-              <Icon name="offline" size={16} />
-            </span>
-            <span>
-              Storage for this site is full, so your latest changes will be lost on reload. Export
-              JSON from Settings to keep them.
-            </span>
-          </p>
+          <Alert>
+            Storage for this site is full, so your latest changes will be lost on reload. Export
+            JSON from Settings to keep them.
+          </Alert>
         )}
+        {problem && <Alert>{PROBLEMS[problem]}</Alert>}
 
         {showTriage && <TriageTray today={today} />}
 
@@ -248,7 +312,7 @@ function Board() {
             />
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center sm:gap-1">
             <IconButton icon="undo" label="Undo" disabled={!canUndo} onClick={undo} />
             <IconButton icon="redo" label="Redo" disabled={!canRedo} onClick={redo} />
             <span aria-hidden="true" className="mx-1 h-5 w-px bg-rule" />
@@ -260,36 +324,31 @@ function Board() {
             <IconButton
               icon="week"
               label="Week"
+              data-opens="week"
               onClick={() => navigate({ name: 'week', anchor: day })}
             />
-            <IconButton icon="stats" label="Stats" onClick={() => navigate({ name: 'stats' })} />
+            <IconButton
+              icon="stats"
+              label="Stats"
+              data-opens="stats"
+              onClick={() => navigate({ name: 'stats' })}
+            />
             <IconButton
               icon="settings"
               label="Settings"
+              data-opens="settings"
               onClick={() => navigate({ name: 'settings' })}
             />
             <IconButton icon="keyboard" label="Keyboard map" onClick={() => setHelpOpen(true)} />
           </div>
         </nav>
 
-        <p aria-live="polite" className="sr-only">
-          {announcement}
-        </p>
-
         <p className="mt-6 flex items-center gap-2 text-[0.75rem] text-ink-muted">
           <Icon name="shield" size={13} />
           Stored in this browser only. Nothing is sent anywhere.
         </p>
-
-        {paletteOpen && (
-          <CommandPalette
-            commands={commands}
-            onClose={() => setPaletteOpen(false)}
-            onOpenTask={goToDay}
-          />
-        )}
-        {helpOpen && <HelpPanel onClose={() => setHelpOpen(false)} />}
       </div>
+      {everywhere}
     </div>
   )
 }

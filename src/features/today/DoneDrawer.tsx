@@ -75,7 +75,10 @@ export function DoneDrawer({
                   <Icon name="check" size={12} strokeWidth={3} />
                 </span>
 
-                <span className="min-w-0 flex-1 text-row text-ink-muted line-through decoration-accent decoration-2">
+                <span
+                  dir="auto"
+                  className="min-w-32 flex-1 text-left text-row wrap-anywhere text-ink-muted line-through decoration-accent decoration-2"
+                >
                   {task.title}
                 </span>
 

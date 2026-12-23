@@ -43,7 +43,7 @@ export function FilterBar({
           onChange={(event) => onChange({ ...filters, query: event.target.value })}
           placeholder="Filter this day"
           aria-label="Filter this day"
-          className="min-w-0 flex-1 text-[0.9375rem]"
+          className="min-w-0 flex-1 text-[0.9375rem] pointer-coarse:text-base"
         />
       </label>
 

@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
 import { useAppState, useDispatch, useStore } from '../../store/context'
-import { deserialise, exportState } from '../../lib/io'
+import { deserialise, exportState, type ImportResult } from '../../lib/io'
 import { clearStoredState } from '../../store/persist'
 import { navigate } from '../../app/router'
-import type { Theme } from '../../domain/types'
+import type { AppState, Theme } from '../../domain/types'
 import { Overlay } from '../../ui/Overlay'
 import { Button } from '../../ui/Button'
 import { Icon, type IconName } from '../../ui/Icon'
@@ -25,38 +25,70 @@ const THEMES: { value: Theme; label: string; icon: IconName }[] = [
   { value: 'system', label: 'System', icon: 'monitor' },
 ]
 
+const tasksOf = (count: number) => `${count} ${count === 1 ? 'task' : 'tasks'}`
+
 type Notice = { tone: 'ok' | 'bad'; text: string } | null
 
 export function SettingsView({ today }: { today: string }) {
   const state = useAppState()
   const dispatch = useDispatch()
-  const { persisted } = useStore()
+  const { persisted, problem } = useStore()
 
   const fileInput = useRef<HTMLInputElement>(null)
   const [notice, setNotice] = useState<Notice>(null)
   const [confirmingWipe, setConfirmingWipe] = useState(false)
+  /** A readable file waiting for a yes, because it replaces what is here. */
+  const [incoming, setIncoming] = useState<Extract<ImportResult, { ok: true }> | null>(null)
+  /** What the last import replaced, kept until this screen is left. */
+  const [replaced, setReplaced] = useState<AppState | null>(null)
 
   const taskCount = Object.keys(state.tasks).length
+  const repeatCount = Object.keys(state.templates).length
+  const isEmpty = taskCount === 0 && repeatCount === 0
 
   const onFile = async (file: File) => {
-    const result = deserialise(await file.text())
+    setIncoming(null)
+    const result = await file.text().then(deserialise, () => ({
+      ok: false as const,
+      reason: 'That file could not be read.',
+    }))
 
     if (!result.ok) {
       setNotice({ tone: 'bad', text: result.reason })
       return
     }
 
-    dispatch({ type: 'importState', state: result.state })
+    setNotice(null)
+    if (isEmpty && !problem) replaceWith(result)
+    else setIncoming(result)
+  }
+
+  const replaceWith = (file: Extract<ImportResult, { ok: true }>) => {
+    setReplaced(isEmpty ? null : state)
+    dispatch({ type: 'importState', state: file.state })
+    setIncoming(null)
     setNotice({
       tone: 'ok',
-      text: `Imported ${result.taskCount} ${result.taskCount === 1 ? 'task' : 'tasks'}. What was here before is gone.`,
+      text: `Imported ${tasksOf(file.taskCount)}.${
+        file.skipped > 0
+          ? ` ${file.skipped} damaged ${file.skipped === 1 ? 'entry was' : 'entries were'} left out.`
+          : ''
+      }`,
     })
+  }
+
+  const putBack = () => {
+    if (!replaced) return
+    dispatch({ type: 'importState', state: replaced })
+    setReplaced(null)
+    setNotice({ tone: 'ok', text: 'Your list is back as it was before the import.' })
   }
 
   const wipe = async () => {
     dispatch({ type: 'clearAll' })
     await clearStoredState()
     setConfirmingWipe(false)
+    setReplaced(null)
     setNotice({ tone: 'ok', text: 'Everything is gone. Nothing was sent anywhere on the way out.' })
   }
 
@@ -75,7 +107,7 @@ export function SettingsView({ today }: { today: string }) {
               return (
                 <label
                   key={option.value}
-                  className={`board-label flex cursor-pointer items-center gap-2.5 border-2 px-4 py-2.5 transition-colors ${
+                  className={`board-label flex cursor-pointer items-center gap-2.5 border-2 px-4 py-2.5 outline-offset-2 outline-accent transition-colors has-focus-visible:outline-3 ${
                     on
                       ? 'border-accent bg-accent text-accent-ink'
                       : 'border-rule text-ink-muted hover:border-ink hover:text-ink'
@@ -124,7 +156,7 @@ export function SettingsView({ today }: { today: string }) {
           )}
 
           <div className="mt-5 flex flex-wrap gap-3">
-            <Button icon="download" onClick={() => exportState(state)} disabled={taskCount === 0}>
+            <Button icon="download" onClick={() => exportState(state)} disabled={isEmpty}>
               Export JSON
             </Button>
 
@@ -145,15 +177,41 @@ export function SettingsView({ today }: { today: string }) {
             />
           </div>
 
-          {notice && (
-            <p
-              aria-live="polite"
-              className={`mt-4 border-l-2 py-1 pl-3 text-[0.9375rem] ${
-                notice.tone === 'bad' ? 'border-accent text-ink' : 'border-rule text-ink-muted'
-              }`}
-            >
-              {notice.text}
-            </p>
+          {/* Always mounted: a live region that arrives with its text is not read. */}
+          <div aria-live="polite">
+            {incoming && (
+              <div className="mt-4 border-2 border-accent px-4 py-3">
+                <p className="text-[0.9375rem]">
+                  This file holds {tasksOf(incoming.taskCount)}
+                  {incoming.skipped > 0
+                    ? `, and ${incoming.skipped} damaged that cannot be kept`
+                    : ''}
+                  . It replaces everything that is here now: {tasksOf(taskCount)}.
+                </p>
+                <div className="mt-3 flex flex-wrap items-center gap-3">
+                  <Button onClick={() => replaceWith(incoming)}>Replace my list</Button>
+                  <Button variant="ghost" onClick={() => setIncoming(null)}>
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {notice && (
+              <p
+                className={`mt-4 border-l-2 py-1 pl-3 text-[0.9375rem] ${
+                  notice.tone === 'bad' ? 'border-accent text-ink' : 'border-rule text-ink-muted'
+                }`}
+              >
+                {notice.text}
+              </p>
+            )}
+          </div>
+
+          {replaced && (
+            <Button className="mt-3" icon="undo" onClick={putBack}>
+              Put back what was here
+            </Button>
           )}
         </section>
 
@@ -185,7 +243,7 @@ export function SettingsView({ today }: { today: string }) {
               <Button
                 icon="trash"
                 onClick={() => setConfirmingWipe(true)}
-                disabled={taskCount === 0}
+                disabled={isEmpty && !problem}
               >
                 Delete everything
               </Button>

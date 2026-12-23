@@ -113,7 +113,7 @@ notifications, natural-language date parsing.
 
 ## Evidence on Hand
 
-- Working domain layer with 177 passing unit tests covering carry-over, recurrence, undo/redo,
+- Working domain layer with 192 passing unit tests covering carry-over, recurrence, undo/redo,
   ordering, date arithmetic, and import repair.
 - `scripts/check-no-network.mjs`: an executable privacy gate wired into CI and the deploy workflow.
 - No users, no testimonials, no benchmarks, no press. The app has never shipped. Nothing of the kind

@@ -88,7 +88,8 @@ and readable — no proprietary envelope, no compression. Import restores it: th
 list, so you are asked first, and you can put back what was there until you leave Settings. Delete
 everything wipes it, locally, with nothing sent anywhere on the way out.
 
-Two tabs open on the same list keep each other's changes. A stored list that cannot be read, or that
+Two tabs open on the same list keep each other's changes, and undo takes back only what you did in
+the tab you are in. A stored list that cannot be read, or that
 a newer version wrote, is left as it is and the app says so; nothing is saved over it.
 
 ```json
@@ -123,14 +124,16 @@ rest.
 Vite, React 19, TypeScript, Tailwind v4. No backend, no state-management library, no component kit,
 no router — the app is small enough that each of those would cost more than it saved.
 
-- `src/domain/` — every state change, as pure functions. Undo/redo is a snapshot wrapper around the
-  reducer, so there is no second implementation of each mutation to drift out of sync.
-- `src/store/` — one versioned blob in IndexedDB, written debounced and flushed on `pagehide`.
+- `src/domain/` — every state change, as pure functions. Undo/redo is a wrapper around the reducer:
+  a step is the state before and after an action, and undo applies that difference backwards to the
+  list as it is now. There is no second implementation of each mutation to drift out of sync.
+- `src/store/` — one versioned blob in IndexedDB, written debounced. A write is always this
+  tab's own changes, merged into what is stored; a page that closes leaves them for the next reader.
   `migrate.ts` is the single door untrusted data comes through, for both stored state and imports.
 - `src/lib/date.ts` — day arithmetic on `YYYY-MM-DD` strings in local time, DST-safe. A task written
   at 23:50 belongs to that evening, not to the UTC day that already rolled over.
 - `src/features/` — one folder per surface.
-- 177 unit tests cover carry-over, recurrence, undo/redo, ordering, date arithmetic, and import
+- 192 unit tests cover carry-over, recurrence, undo/redo, ordering, date arithmetic, and import
   repair — the parts where a bug quietly eats someone's day.
 
 Design decisions live in [`PRODUCT.md`](PRODUCT.md) and [`DESIGN.md`](DESIGN.md).

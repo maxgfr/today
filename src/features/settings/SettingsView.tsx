@@ -3,7 +3,7 @@ import { useAppState, useDispatch, useStore } from '../../store/context'
 import { deserialise, exportState, type ImportResult } from '../../lib/io'
 import { clearStoredState } from '../../store/persist'
 import { navigate } from '../../app/router'
-import type { AppState, Theme } from '../../domain/types'
+import { emptyState, type AppState, type Theme } from '../../domain/types'
 import { Overlay } from '../../ui/Overlay'
 import { Button } from '../../ui/Button'
 import { Icon, type IconName } from '../../ui/Icon'
@@ -85,9 +85,19 @@ export function SettingsView({ today }: { today: string }) {
   }
 
   const wipe = async () => {
-    dispatch({ type: 'clearAll' })
-    await clearStoredState()
     setConfirmingWipe(false)
+    try {
+      const blank = emptyState()
+      blank.settings.theme = state.settings.theme
+      await clearStoredState(blank)
+    } catch {
+      setNotice({
+        tone: 'bad',
+        text: 'This browser refused to delete your list. Nothing was deleted: it is still stored here.',
+      })
+      return
+    }
+    dispatch({ type: 'clearAll' })
     setReplaced(null)
     setNotice({ tone: 'ok', text: 'Everything is gone. Nothing was sent anywhere on the way out.' })
   }

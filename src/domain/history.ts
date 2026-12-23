@@ -1,10 +1,11 @@
 /**
  * Undo/redo as a wrapper around the domain reducer.
  *
- * Snapshots rather than inverse actions: the state is a handful of plain
- * objects sharing structure between versions, so keeping the last hundred is
- * cheap, and there is no second implementation of every mutation to keep in
- * sync — the class of bug where undo drifts from redo simply cannot occur.
+ * A step is the pair of states around one action. Undoing applies the way back
+ * from one to the other to the list as it is now, so whatever happened since,
+ * in another tab or by itself, stays as it is. There is no second
+ * implementation of every mutation to keep in sync, and the states share their
+ * structure, so keeping the last hundred is cheap.
  *
  * History is deliberately not persisted. Reopening the app tomorrow and being
  * able to undo something from last week would be a way to lose work, not a way
@@ -19,27 +20,26 @@ import { mergeStates } from '../store/merge'
 const LIMIT = 100
 
 /** Actions that are not user edits, so they must not become undo steps. */
-const NOT_UNDOABLE = new Set<Action['type']>(['materialise', 'setTheme'])
+const NOT_UNDOABLE = new Set<Action['type']>(['materialise', 'setTheme', 'sync'])
 
 /** Actions that invalidate history entirely: the old timeline no longer applies. */
 const RESETS_HISTORY = new Set<Action['type']>(['hydrate', 'importState', 'clearAll'])
 
-/**
- * Preferences ride outside the timeline.
- *
- * Snapshot undo restores the whole state object, so without this a `⌘Z` on a
- * task would also revert a theme switched in between — the user changed one
- * thing and two things moved. Anything that is a preference rather than a piece
- * of the day's record belongs here.
- *
- * `lastMaterialisedDay` deliberately stays *in* the timeline: it has to travel
- * with the recurring instances it accounts for, or undoing them would leave the
- * app convinced it had already generated tasks that no longer exist.
- */
-const carryPreferences = (restored: AppState, current: AppState): AppState => ({
-  ...restored,
-  settings: { ...restored.settings, theme: current.settings.theme },
-})
+type Step = { before: AppState; after: AppState }
+
+/** Applies to `state` only what differs between `from` and `to`. */
+const replay = (from: AppState, to: AppState, state: AppState): AppState =>
+  mergeStates(from, to, state, { revive: false })
+
+/** A repeat that is taken back takes along the tasks it wrote by itself. */
+function withoutInstances({ before, after }: Step, state: AppState): AppState {
+  const gone = Object.keys(after.templates).filter((id) => !(id in before.templates))
+  if (gone.length === 0) return state
+  const tasks = Object.entries(state.tasks).filter(
+    ([, task]) => task.seriesId === null || !gone.includes(task.seriesId),
+  )
+  return { ...state, tasks: Object.fromEntries(tasks) }
+}
 
 /**
  * Rapid edits to the same target collapse into one undo step, so `⌘Z` after
@@ -51,8 +51,8 @@ type Coalescing = { key: string; at: number }
 
 export type HistoryState = {
   present: AppState
-  past: AppState[]
-  future: AppState[]
+  past: Step[]
+  future: Step[]
   coalescing: Coalescing | null
 }
 
@@ -85,36 +85,27 @@ export function historyReducer(
   now: number = Date.now(),
 ): HistoryState {
   if (action.type === 'undo') {
-    const previous = state.past.at(-1)
-    if (!previous) return state
+    const step = state.past.at(-1)
+    if (!step) return state
+    const present = withoutInstances(step, replay(step.after, step.before, state.present))
     return {
-      present: carryPreferences(previous, state.present),
+      present,
       past: state.past.slice(0, -1),
-      future: [state.present, ...state.future].slice(0, LIMIT),
+      // What is there now, not what the step remembers: redo brings all of it back.
+      future: [{ before: present, after: state.present }, ...state.future],
       coalescing: null,
     }
   }
 
   if (action.type === 'redo') {
-    const [next, ...rest] = state.future
-    if (!next) return state
+    const [step, ...rest] = state.future
+    if (!step) return state
+    const present = replay(step.before, step.after, state.present)
     return {
-      present: carryPreferences(next, state.present),
-      past: [...state.past, state.present].slice(-LIMIT),
+      present,
+      past: [...state.past, { before: state.present, after: present }],
       future: rest,
       coalescing: null,
-    }
-  }
-
-  // Undo must not take back what another tab did, so its changes go into every
-  // remembered state as well.
-  if (action.type === 'sync') {
-    const sync = (snapshot: AppState) => mergeStates(action.base, snapshot, action.stored)
-    return {
-      ...state,
-      present: sync(state.present),
-      past: state.past.map(sync),
-      future: state.future.map(sync),
     }
   }
 
@@ -128,17 +119,22 @@ export function historyReducer(
   }
 
   if (NOT_UNDOABLE.has(action.type)) {
-    return { ...state, present }
+    // The next letter typed starts a step of its own: a step that went on across
+    // someone else's change would take that change back as well.
+    return { ...state, present, coalescing: null }
   }
 
   const key = coalesceKey(action)
   const continues =
     key !== null && state.coalescing?.key === key && now - state.coalescing.at < COALESCE_WINDOW_MS
 
+  // Continuing a run keeps the checkpoint from before the run started.
+  const last = continues ? state.past.at(-1) : undefined
+  const step = { before: last?.before ?? state.present, after: present }
+
   return {
     present,
-    // Continuing a run keeps the checkpoint from before the run started.
-    past: continues ? state.past : [...state.past, state.present].slice(-LIMIT),
+    past: [...(last ? state.past.slice(0, -1) : state.past), step].slice(-LIMIT),
     future: [],
     coalescing: key === null ? null : { key, at: now },
   }

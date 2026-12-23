@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { canRedo, canUndo, historyReducer, initHistory } from './history'
 import type { HistoryAction, HistoryState } from './history'
-import { sortedTasksOf } from './reducer'
+import { reducer, sortedTasksOf } from './reducer'
+import type { Action } from './reducer'
 import { emptyState } from './types'
 
 const NOW = '2026-08-03T09:00:00.000Z'
@@ -195,5 +196,63 @@ describe('bounded history', () => {
     // beyond what history remembers.
     while (canUndo(state)) state = step(state, { type: 'undo' })
     expect(titles(state).length).toBeGreaterThan(0)
+  })
+})
+
+describe('undo beside another tab', () => {
+  const withTask = () => {
+    const state = step(start(), addTask('Old name'))
+    return { state, id: sortedTasksOf(state.present, MONDAY)[0]!.id }
+  }
+  /** What another tab saves after `change`, arriving here. */
+  const elsewhere = (state: HistoryState, change: Action): HistoryState => {
+    const stored = structuredClone(reducer(state.present, change))
+    return step(state, { type: 'sync', base: state.present, stored })
+  }
+
+  it('keeps the notes written there since', () => {
+    const { state, id } = withTask()
+    const renamed = step(state, { type: 'editTask', id, input: 'New name' }, 1000)
+    const after = elsewhere(renamed, { type: 'setNotes', id, notes: 'Do not lose' })
+
+    const undone = step(after, { type: 'undo' })
+    expect(undone.present.tasks[id]).toMatchObject({ title: 'Old name', notes: 'Do not lose' })
+    expect(step(undone, { type: 'redo' }).present.tasks[id]).toMatchObject({
+      title: 'New name',
+      notes: 'Do not lose',
+    })
+  })
+
+  it('does not bring back a task that was deleted there', () => {
+    const { state, id } = withTask()
+    const renamed = step(state, { type: 'editTask', id, input: 'New name' }, 1000)
+    const after = elsewhere(renamed, { type: 'deleteTask', id })
+
+    expect(step(after, { type: 'undo' }).present.tasks).toEqual({})
+  })
+
+  it('keeps a step ticked there when it takes back a step added here', () => {
+    const { state, id } = withTask()
+    const one = step(state, { type: 'addSubtask', taskId: id, title: 'One' })
+    const two = step(one, { type: 'addSubtask', taskId: id, title: 'Two' })
+    const subtaskId = two.present.tasks[id]!.subtasks[0]!.id
+    const after = elsewhere(two, { type: 'toggleSubtask', taskId: id, subtaskId })
+
+    const { subtasks } = step(after, { type: 'undo' }).present.tasks[id]!
+    expect(subtasks.map(({ title, done }) => [title, done])).toEqual([['One', true]])
+  })
+
+  it('takes back a repeat together with the task it wrote', () => {
+    const added = step(start(), {
+      type: 'addTemplate',
+      title: 'Standup',
+      rule: { kind: 'daily' },
+      startDay: MONDAY,
+      now: NOW,
+    })
+    const opened = step(added, { type: 'materialise', day: MONDAY, now: NOW })
+    const undone = step(opened, { type: 'undo' })
+    expect(undone.present.tasks).toEqual({})
+    expect(titles(step(undone, { type: 'redo' }))).toEqual(['Standup'])
   })
 })

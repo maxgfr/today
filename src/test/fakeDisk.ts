@@ -8,6 +8,8 @@
  */
 type Request = { result?: unknown; error?: unknown; onsuccess?: () => void; onerror?: () => void }
 
+type Range = { lower: string; upper: string }
+
 export function installFakeDisk() {
   const data = new Map<string, unknown>()
   let turn: Promise<void> = Promise.resolve()
@@ -15,6 +17,8 @@ export function installFakeDisk() {
     data,
     /** How many of the next reads fail. */
     failingReads: 0,
+    /** How many of the next writes and deletions are refused. */
+    failingWrites: 0,
     /** From now on only transactions that were committed explicitly go through. */
     pageClosed: false,
   }
@@ -30,7 +34,22 @@ export function installFakeDisk() {
       queue.push({ request, run })
       return request
     }
+    const refuseWrite = () => {
+      if (disk.failingWrites === 0) return
+      disk.failingWrites -= 1
+      throw new DOMException('Cannot write', 'QuotaExceededError')
+    }
+    const keysIn = ({ lower, upper }: Range) =>
+      [...new Set([...data.keys(), ...written.keys()])]
+        .filter((key) => key >= lower && key <= upper)
+        .sort()
     const store = {
+      getAll: (range: Range) =>
+        add(() =>
+          keysIn(range)
+            .map((key) => structuredClone(written.has(key) ? written.get(key) : data.get(key)))
+            .filter((value) => value !== undefined),
+        ),
       get: (key: string) =>
         add(() => {
           if (disk.failingReads > 0) {
@@ -41,9 +60,18 @@ export function installFakeDisk() {
         }),
       put: (value: unknown, key: string) => {
         const copy = structuredClone(value)
-        return add(() => void written.set(key, copy))
+        return add(() => {
+          refuseWrite()
+          written.set(key, copy)
+        })
       },
-      delete: (key: string) => add(() => void written.set(key, undefined)),
+      delete: (key: string | Range) =>
+        add(() => {
+          refuseWrite()
+          for (const each of typeof key === 'string' ? [key] : keysIn(key)) {
+            written.set(each, undefined)
+          }
+        }),
     }
     const tx = {
       error: null as unknown,
@@ -79,6 +107,10 @@ export function installFakeDisk() {
     return tx
   }
 
+  Object.defineProperty(globalThis, 'IDBKeyRange', {
+    configurable: true,
+    value: { bound: (lower: string, upper: string): Range => ({ lower, upper }) },
+  })
   Object.defineProperty(globalThis, 'indexedDB', {
     configurable: true,
     value: {

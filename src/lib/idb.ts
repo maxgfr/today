@@ -84,67 +84,68 @@ async function transact<T>(
 }
 
 /**
- * Every write stamps the value with a new revision. A tab that finds a revision
- * it has not seen knows another tab wrote in between.
+ * Beside the value of a key live two things of its own:
+ *
+ * - a revision, new with every write, which tells who wrote last: a version of
+ *   the app older than revisions leaves it as it was;
+ * - what closing pages left (see `idbLeave`), until the next write takes it in.
  */
 const revisionOf = (key: string) => `${key}:revision`
-const seen = new Map<string, unknown>()
+const leftBeside = (key: string) => `${key}:closing:`
+const allLeftBeside = (key: string) =>
+  IDBKeyRange.bound(leftBeside(key), `${leftBeside(key)}\uffff`)
 
-export const idbGet = <T>(key: string): Promise<T | undefined> =>
-  transact('readonly', (store, done) => {
-    const revision = store.get(revisionOf(key))
-    const value = store.get(key) as IDBRequest<T | undefined>
-    value.onsuccess = () => {
-      seen.set(key, revision.result)
-      done(value.result)
-    }
-  })
-
-/**
- * Stores `value` and resolves with what was stored.
- *
- * With `reconcile`, a value written by another tab since the last read is
- * handed over first, and its answer is stored instead, all in one transaction.
- * Without it the write needs no answer from the database, which is what lets it
- * survive the page being closed.
- */
-export const idbSet = <T>(
-  key: string,
-  value: T,
-  reconcile?: (stored: unknown) => T,
-): Promise<T | undefined> => {
-  const revision = newId()
-  return transact<T>('readwrite', (store, done) => {
-    const put = (next: T) => {
-      store.put(next, key)
-      store.put(revision, revisionOf(key))
-      store.transaction.commit?.()
-      done(next)
-    }
-    if (!reconcile) return put(value)
-
-    const current = store.get(revisionOf(key))
-    current.onsuccess = () => {
-      if (current.result === seen.get(key)) return put(value)
-      const stored = store.get(key)
-      stored.onsuccess = () => {
-        try {
-          put(reconcile(stored.result))
-        } catch {
-          // What is stored must not be replaced: leave it exactly as it is.
-          store.transaction.abort()
-        }
-      }
-    }
-  }).then((stored) => {
-    seen.set(key, revision)
-    return stored
-  })
+export type Found = {
+  value: unknown
+  revision: unknown
+  /** Oldest first. */
+  left: unknown[]
 }
 
-export const idbDelete = (key: string): Promise<void> =>
-  transact('readwrite', (store) => {
-    store.delete(key)
+const look = (store: IDBObjectStore, key: string, then: (found: Found) => void) => {
+  const revision = store.get(revisionOf(key))
+  const left = store.getAll(allLeftBeside(key))
+  const value = store.get(key)
+  value.onsuccess = () =>
+    then({ value: value.result, revision: revision.result, left: left.result })
+}
+
+export const idbGet = (key: string): Promise<Found> =>
+  transact<Found>('readonly', (store, done) => look(store, key, done))
+
+/**
+ * Shows what is stored to `decide` and stores its answer, in one transaction, so
+ * that no other tab can write in between. `undefined` leaves everything as it is.
+ *
+ * Resolves with the revision that is stored afterwards.
+ */
+export const idbSet = (key: string, decide: (found: Found) => unknown): Promise<unknown> =>
+  transact<unknown>('readwrite', (store, done) =>
+    look(store, key, (found) => {
+      try {
+        const next = decide(found)
+        if (next === undefined) return done(found.revision)
+        const revision = newId()
+        store.put(next, key)
+        store.put(revision, revisionOf(key))
+        store.delete(allLeftBeside(key))
+        store.transaction.commit?.()
+        done(revision)
+      } catch {
+        // What is stored must not be replaced: leave it exactly as it is.
+        store.transaction.abort()
+      }
+    }),
+  )
+
+/**
+ * Leaves a note for the next reader, without looking at anything first: a page
+ * that is being closed will not be there for the answer to a question.
+ */
+export const idbLeave = (key: string, note: unknown): Promise<void> =>
+  transact<void>('readwrite', (store) => {
+    store.put(note, `${leftBeside(key)}${Date.now()}:${newId()}`)
+    store.transaction.commit?.()
   })
 
 /** True when the browser can persist at all — private windows sometimes cannot. */

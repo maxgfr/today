@@ -43,7 +43,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setPersisted(result.persisted)
       setProblem(result.problem ?? null)
       if (!result.problem) {
-        created.loaded(result.state)
+        created.loaded(result.state, result.revision)
         mayWrite.current = true
       }
       setStatus('ready')

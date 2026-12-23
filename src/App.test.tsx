@@ -70,6 +70,15 @@ async function openTab(hash = '') {
   return within(view.container)
 }
 
+/** The page is gone, with every write it had not handed over; a new one opens. */
+async function reopened() {
+  disk.pageClosed = true
+  await settled()
+  cleanup()
+  disk.pageClosed = false
+  return openTab()
+}
+
 const settled = () => new Promise((resolve) => setTimeout(resolve, 350))
 const write = async (tab: Awaited<ReturnType<typeof openTab>>, text: string) =>
   userEvent.type(tab.getByLabelText('Add a task'), `${text}{Enter}`)
@@ -132,10 +141,49 @@ describe('keeping what was written', () => {
     await write(tab, 'Last thought')
     fireEvent(window, new Event('pagehide'))
     await Promise.resolve()
-    disk.pageClosed = true
+    const next = await reopened()
+
+    await next.findByRole('button', { name: 'Last thought' })
+  })
+
+  it('closes without writing over what another tab had just saved', async () => {
+    disk.data.set(KEY, list([task('a', 'Alpha')]))
+    const tab = await openTab()
+    // Saved elsewhere; the news has not reached this tab yet.
+    disk.data.set(KEY, list([task('a', 'Alpha'), task('b', 'From the other')]))
+    disk.data.set(`${KEY}:revision`, 'other')
+    await write(tab, 'Last thought')
+    fireEvent(window, new Event('pagehide'))
+    await Promise.resolve()
+    const next = await reopened()
+
+    await next.findByRole('button', { name: 'Last thought' })
+    next.getByRole('button', { name: 'From the other' })
+  })
+
+  it('keeps both sides when a tab with an older version of the app saves', async () => {
+    disk.data.set(KEY, list([task('a', 'Alpha')]))
+    const tab = await openTab()
+    await write(tab, 'Mine')
+    await settled()
+    // That version writes everything it knows, over everything, unannounced.
+    disk.data.set(KEY, list([task('a', 'Alpha'), task('b', 'Theirs')]))
+    await write(tab, 'More')
     await settled()
 
-    expect(titles()).toEqual(['Last thought'])
+    expect(titles()).toEqual(['Alpha', 'Mine', 'More', 'Theirs'])
+  })
+
+  it('says so when the browser refuses to delete everything', async () => {
+    disk.data.set(KEY, list([task('a', 'Alpha')]))
+    const tab = await openTab('#/settings')
+    await userEvent.click(tab.getByRole('button', { name: 'Delete everything' }))
+    disk.failingWrites = 99
+    await userEvent.click(tab.getByRole('button', { name: /^Yes, delete/ }))
+    await settled()
+
+    expect(tab.queryByText(/Everything is gone/)).toBeNull()
+    tab.getByText(/refused to delete/)
   })
 
   it('leaves a list saved by a newer version alone, and says so', async () => {

@@ -1,44 +1,73 @@
 import type { AppState } from '../domain/types'
 
 /**
- * Two tabs, one list.
+ * One list, changed from several sides.
  *
- * Each tab holds the whole state in memory, so a tab that simply wrote what it
- * knew would erase everything another tab had saved since. Instead a tab keeps
- * the last state it shared with the disk (`base`) and applies only its own
- * changes on top of what is stored now.
+ * Every change is a pair: the state it started from (`base`) and the state it
+ * led to (`mine`). Applying only what differs between the two to the list as it
+ * is now (`theirs`) is what lets a tab save without erasing another tab's work,
+ * and what lets undo take back one action without touching anything since.
  *
- * Entries are compared by reference: the reducer replaces the object of a task
- * it touches and keeps every other one, so "same object" means "not mine".
- * When both sides changed the same task, the tab that is writing wins.
+ * The comparison goes down to the fields of a task and to its steps. When both
+ * sides changed the same field, `mine` wins.
  */
-function pick<T>(base: Record<string, T>, mine: Record<string, T>, theirs: Record<string, T>) {
-  const merged = { ...theirs }
-  for (const key of new Set([...Object.keys(base), ...Object.keys(mine)])) {
-    if (mine[key] === base[key]) continue
-    if (key in mine) merged[key] = mine[key]!
-    else delete merged[key]
-  }
-  return merged
-}
+type Entries = Record<string, unknown>
+type Both = (key: string, base: unknown, mine: unknown, theirs: unknown) => unknown
 
-export const mergeStates = (base: AppState, mine: AppState, theirs: AppState): AppState => ({
-  version: mine.version,
-  tasks: pick(base.tasks, mine.tasks, theirs.tasks),
-  templates: pick(base.templates, mine.templates, theirs.templates),
-  settings: pick<unknown>(base.settings, mine.settings, theirs.settings) as AppState['settings'],
-})
-
-const sameEntries = (a: object, b: object): boolean => {
-  const left = Object.entries(a)
+/** By value: what comes back from the disk is never the same object. */
+export const same = (a: unknown, b: unknown): boolean => {
+  if (a === b) return true
+  if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false
+  const keys = Object.keys(a)
   return (
-    left.length === Object.keys(b).length &&
-    left.every(([key, value]) => (b as Record<string, unknown>)[key] === value)
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && same((a as Entries)[key], (b as Entries)[key]))
   )
 }
 
-/** True when `b` holds nothing that `a` does not already hold. */
-export const sameState = (a: AppState, b: AppState): boolean =>
-  sameEntries(a.tasks, b.tasks) &&
-  sameEntries(a.templates, b.templates) &&
-  sameEntries(a.settings, b.settings)
+const byId = (steps: unknown): Entries =>
+  Object.fromEntries((steps as { id: string }[]).map((step) => [step.id, step]))
+
+/**
+ * `revive` decides what happens to an entry changed here and deleted there. A
+ * save keeps it, because what was written must not be lost; undo leaves it
+ * deleted, because that was somebody's later wish.
+ */
+export function mergeStates(
+  base: AppState,
+  mine: AppState,
+  theirs: AppState,
+  { revive = true } = {},
+): AppState {
+  const merge = (from: Entries, to: Entries, now: Entries, both: Both): Entries => {
+    if (same(from, to)) return now
+    if (same(from, now)) return to
+
+    const merged = { ...now }
+    for (const key of new Set([...Object.keys(from), ...Object.keys(to)])) {
+      const [before, here, there] = [from, to, now].map((side) => Object.hasOwn(side, key))
+      if (before === here && same(from[key], to[key])) continue
+      if (!here) delete merged[key]
+      else if (before && there) merged[key] = both(key, from[key], to[key], now[key])
+      else if (!before || revive) merged[key] = to[key]
+    }
+    return merged
+  }
+
+  const field: Both = (key, from, to, now) =>
+    key === 'subtasks' ? Object.values(merge(byId(from), byId(to), byId(now), entry)) : to
+  const entry: Both = (_, from, to, now) =>
+    merge(from as Entries, to as Entries, now as Entries, field)
+
+  return {
+    version: mine.version,
+    tasks: merge(base.tasks, mine.tasks, theirs.tasks, entry) as AppState['tasks'],
+    templates: merge(
+      base.templates,
+      mine.templates,
+      theirs.templates,
+      entry,
+    ) as AppState['templates'],
+    settings: merge(base.settings, mine.settings, theirs.settings, field) as AppState['settings'],
+  }
+}

@@ -12,6 +12,7 @@ import { today as todayOf, addDays } from '../lib/date'
 import { parseInput } from './parse'
 import { needsRenormalisation, orderAtEnd, orderAtStart, orderBetween, renormalise } from './order'
 import { dueInstances } from './recurrence'
+import { mergeStates } from '../store/merge'
 import type {
   AppState,
   DayId,
@@ -29,7 +30,8 @@ export type TriageDecision = 'keep' | 'later' | 'drop'
 export type Action =
   | { type: 'hydrate'; state: AppState }
   | { type: 'addTask'; day: DayId; input: string; now: string; position?: 'start' | 'end' }
-  | { type: 'editTask'; id: string; input: string }
+  /** `exact`: the input is the whole task as text, so a marker taken out is taken off. */
+  | { type: 'editTask'; id: string; input: string; exact?: boolean }
   | { type: 'setNotes'; id: string; notes: string }
   | { type: 'setPriority'; id: string; priority: Priority }
   | { type: 'toggleTask'; id: string; now: string }
@@ -49,6 +51,8 @@ export type Action =
   | { type: 'setTheme'; theme: Theme }
   | { type: 'importState'; state: AppState }
   | { type: 'clearAll' }
+  /** Another tab saved: apply what changed there, keep what changed here. */
+  | { type: 'sync'; base: AppState; stored: AppState }
 
 /** Tasks of a day, in display order. Shared by the reducer and the selectors. */
 export function sortedTasksOf(state: AppState, day: DayId): Task[] {
@@ -111,6 +115,9 @@ export function reducer(state: AppState, action: Action): AppState {
     case 'importState':
       return action.state
 
+    case 'sync':
+      return mergeStates(action.base, state, action.stored)
+
     case 'clearAll':
       return {
         ...emptyState(),
@@ -130,6 +137,7 @@ export function reducer(state: AppState, action: Action): AppState {
     case 'editTask': {
       const parsed = parseInput(action.input)
       if (parsed.title === '') return state
+      if (action.exact) return withTask(state, action.id, (task) => ({ ...task, ...parsed }))
       return withTask(state, action.id, (task) => ({
         ...task,
         title: parsed.title,
@@ -156,7 +164,13 @@ export function reducer(state: AppState, action: Action): AppState {
 
     case 'deleteTask': {
       const { [action.id]: removed, ...rest } = state.tasks
-      return removed ? { ...state, tasks: rest } : state
+      if (!removed) return state
+      // The record of a repeat is what says "dealt with": without it, opening
+      // the day again would write the same task a second time.
+      if (removed.seriesId !== null && state.templates[removed.seriesId]) {
+        return withTask(state, action.id, (task) => ({ ...task, status: 'dropped' }))
+      }
+      return { ...state, tasks: rest }
     }
 
     case 'moveTask': {
@@ -171,7 +185,8 @@ export function reducer(state: AppState, action: Action): AppState {
       const tasks = { ...state.tasks, [action.id]: moved }
 
       // Renormalising only the affected day keeps the rewrite bounded.
-      const dayTasks = [...siblings, moved]
+      // Listed in the sequence asked for, which is what a tie falls back to.
+      const dayTasks = [...siblings.slice(0, index), moved, ...siblings.slice(index)]
       if (!needsRenormalisation(dayTasks.map((t) => t.order))) return { ...state, tasks }
 
       const respaced = renormalise(dayTasks)
@@ -269,6 +284,7 @@ export function reducer(state: AppState, action: Action): AppState {
     case 'materialise': {
       const instances = dueInstances(state, action.day, action.now)
       if (instances.length === 0) {
+        if (state.settings.lastMaterialisedDay === action.day) return state
         return { ...state, settings: { ...state.settings, lastMaterialisedDay: action.day } }
       }
       const tasks = { ...state.tasks }

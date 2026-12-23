@@ -109,6 +109,17 @@ describe('migrate — repairing', () => {
     expect(state!.tasks[id!]!.title).toBe('No id')
   })
 
+  it('keeps both of two tasks that share an id', () => {
+    const state = migrate({
+      version: 1,
+      tasks: [
+        { id: 'a', title: 'One', day: MONDAY },
+        { id: 'a', title: 'Two', day: MONDAY },
+      ],
+    })
+    expect(Object.values(state!.tasks).map((t) => t.title)).toEqual(['One', 'Two'])
+  })
+
   it('reads tasks as a record or as an array', () => {
     const asRecord = migrate(
       { version: 1, tasks: { a: { id: 'a', title: 'X', day: MONDAY } } },

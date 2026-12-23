@@ -13,7 +13,6 @@
  * happened.
  */
 
-import { newId } from '../lib/id'
 import { daysBetween, weekdayOf } from '../lib/date'
 import type { AppState, DayId, RecurrenceRule, RecurringTemplate, Task } from './types'
 
@@ -34,12 +33,19 @@ export function occursOn(rule: RecurrenceRule, startDay: DayId, day: DayId): boo
   }
 }
 
+/**
+ * One id per repeat and day. A task moved elsewhere still answers for the day it
+ * was written for, and two tabs opening the same day write the same task.
+ */
+const instanceId = (templateId: string, day: DayId): string => `${templateId}:${day}`
+
 const instanceExists = (state: AppState, templateId: string, day: DayId): boolean =>
+  instanceId(templateId, day) in state.tasks ||
   Object.values(state.tasks).some((task) => task.seriesId === templateId && task.day === day)
 
 function instantiate(template: RecurringTemplate, day: DayId, now: string): Task {
   return {
-    id: newId(),
+    id: instanceId(template.id, day),
     title: template.title,
     notes: '',
     status: 'open',
@@ -59,8 +65,8 @@ function instantiate(template: RecurringTemplate, day: DayId, now: string): Task
 /**
  * Instances due on `day` that do not exist yet.
  *
- * The existence check covers dropped and completed instances too, so reopening
- * a day never resurrects a task that was already dealt with.
+ * The existence check covers dropped, completed and moved instances too, so
+ * reopening a day never resurrects a task that was already dealt with.
  */
 export function dueInstances(state: AppState, day: DayId, now: string): Task[] {
   return Object.values(state.templates)

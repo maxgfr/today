@@ -156,7 +156,10 @@ function collect<T extends { id: string }>(value: unknown, parse: (raw: unknown)
   const out: Record<string, T> = {}
   for (const raw of raws) {
     const parsed = parse(raw)
-    if (parsed) out[parsed.id] = parsed
+    if (!parsed) continue
+    // Two records with one id are two records: keep both.
+    if (Object.hasOwn(out, parsed.id)) parsed.id = newId()
+    out[parsed.id] = parsed
   }
   return out
 }

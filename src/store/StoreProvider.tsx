@@ -10,7 +10,7 @@ import {
 import { canRedo, canUndo, historyReducer, initHistory } from '../domain/history'
 import type { HistoryAction, HistoryState } from '../domain/history'
 import { emptyState } from '../domain/types'
-import { createWriter, loadState } from './persist'
+import { createWriter, loadState, type LoadProblem } from './persist'
 import { DispatchContext, StoreContext, type StoreStatus } from './context'
 
 const reduce = (state: HistoryState, action: HistoryAction) => historyReducer(state, action)
@@ -21,53 +21,72 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [persisted, setPersisted] = useState(true)
   const [saveFailed, setSaveFailed] = useState(false)
 
-  const writer = useRef(
-    createWriter(
-      () => setSaveFailed(true),
-      () => setSaveFailed(false),
-    ),
-  ).current
-  const hydrated = useRef(false)
+  const [problem, setProblem] = useState<LoadProblem | null>(null)
+
+  const writer = useRef<ReturnType<typeof createWriter> | null>(null)
+  /** False until the stored list is known, and while it must not be replaced. */
+  const mayWrite = useRef(false)
 
   // Boot: read once, then hand control to the reducer.
   useEffect(() => {
     let cancelled = false
+    const created = createWriter(
+      () => setSaveFailed(true),
+      () => setSaveFailed(false),
+      (base, stored) => rawDispatch({ type: 'sync', base, stored }),
+    )
+    writer.current = created
 
     void loadState().then((result) => {
       if (cancelled) return
       rawDispatch({ type: 'hydrate', state: result.state })
       setPersisted(result.persisted)
-      hydrated.current = true
+      setProblem(result.problem ?? null)
+      if (!result.problem) {
+        created.loaded(result.state)
+        mayWrite.current = true
+      }
       setStatus('ready')
     })
 
     return () => {
       cancelled = true
+      created.close()
     }
   }, [])
 
   // Persist every change, but never write the empty pre-hydration state over
   // real data — that would delete everything on a slow first read.
   useEffect(() => {
-    if (!hydrated.current) return
-    writer.schedule(history.present)
-  }, [history.present, writer])
+    if (mayWrite.current) writer.current?.schedule(history.present)
+  }, [history.present])
 
   // Closing the tab mid-sentence should still land the last keystroke.
   // `pagehide` fires on mobile backgrounding where `beforeunload` does not.
   useEffect(() => {
     const flush = () => {
-      if (hydrated.current) void writer.flush()
+      if (mayWrite.current) void writer.current?.flush()
     }
-    window.addEventListener('pagehide', flush)
+    const flushNow = () => {
+      if (mayWrite.current) writer.current?.flushNow()
+    }
+    window.addEventListener('pagehide', flushNow)
     document.addEventListener('visibilitychange', flush)
     return () => {
-      window.removeEventListener('pagehide', flush)
+      window.removeEventListener('pagehide', flushNow)
       document.removeEventListener('visibilitychange', flush)
     }
-  }, [writer])
+  }, [])
 
-  const dispatch = useCallback((action: HistoryAction) => rawDispatch(action), [])
+  const dispatch = useCallback((action: HistoryAction) => {
+    // Replacing or deleting everything is the one way to write over a stored
+    // list that could not be opened: the person asked for exactly that.
+    if (action.type === 'importState' || action.type === 'clearAll') {
+      mayWrite.current = true
+      setProblem(null)
+    }
+    rawDispatch(action)
+  }, [])
 
   const value = useMemo(
     () => ({
@@ -77,8 +96,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       canRedo: canRedo(history),
       persisted,
       saveFailed,
+      problem,
     }),
-    [history, status, persisted, saveFailed],
+    [history, status, persisted, saveFailed, problem],
   )
 
   return (

@@ -14,6 +14,7 @@
 import type { AppState } from './types'
 import type { Action } from './reducer'
 import { reducer } from './reducer'
+import { mergeStates } from '../store/merge'
 
 const LIMIT = 100
 
@@ -102,6 +103,18 @@ export function historyReducer(
       past: [...state.past, state.present].slice(-LIMIT),
       future: rest,
       coalescing: null,
+    }
+  }
+
+  // Undo must not take back what another tab did, so its changes go into every
+  // remembered state as well.
+  if (action.type === 'sync') {
+    const sync = (snapshot: AppState) => mergeStates(action.base, snapshot, action.stored)
+    return {
+      ...state,
+      present: sync(state.present),
+      past: state.past.map(sync),
+      future: state.future.map(sync),
     }
   }
 

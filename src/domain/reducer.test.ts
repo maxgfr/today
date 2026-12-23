@@ -144,6 +144,17 @@ describe('moveTask', () => {
     expect(titles(state, MONDAY)).toEqual(['B', 'A'])
   })
 
+  it('lands where it was dropped even when its neighbours share a position', () => {
+    // Two tasks written first on different days meet with the same position.
+    let state = apply(emptyState(), add(SUNDAY, 'X'), add(MONDAY, 'Y'), add(MONDAY, 'Z'))
+    const x = sortedTasksOf(state, SUNDAY)[0]!
+    state = reducer(state, { type: 'triage', id: x.id, decision: 'keep', today: MONDAY })
+    const [first, second, z] = sortedTasksOf(state, MONDAY)
+
+    state = reducer(state, { type: 'moveTask', id: z!.id, toDay: MONDAY, toIndex: 1 })
+    expect(titles(state, MONDAY)).toEqual([first!.title, 'Z', second!.title])
+  })
+
   it('survives enough repeated drops to exhaust float precision', () => {
     let state = apply(emptyState(), add(MONDAY, 'A'), add(MONDAY, 'B'), add(MONDAY, 'C'))
 

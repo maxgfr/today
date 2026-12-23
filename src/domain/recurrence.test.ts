@@ -121,6 +121,18 @@ describe('materialise', () => {
     expect(Object.values(state.tasks)).toHaveLength(1)
   })
 
+  it('does not write an instance again once it was moved to another day', () => {
+    let state = withTemplate({ kind: 'weekly', weekdays: [1] })
+    state = reducer(state, { type: 'materialise', day: MONDAY, now: NOW })
+
+    const instance = sortedTasksOf(state, MONDAY)[0]!
+    state = reducer(state, { type: 'moveTask', id: instance.id, toDay: TUESDAY, toIndex: 0 })
+    state = reducer(state, { type: 'materialise', day: MONDAY, now: NOW })
+
+    expect(sortedTasksOf(state, MONDAY)).toEqual([])
+    expect(sortedTasksOf(state, TUESDAY)).toHaveLength(1)
+  })
+
   it('appends after the tasks already written for that day', () => {
     let state = withTemplate({ kind: 'daily' })
     state = reducer(state, { type: 'addTask', day: MONDAY, input: 'Written by hand', now: NOW })

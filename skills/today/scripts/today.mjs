@@ -414,7 +414,9 @@ const commands = {
   async rm() {
     const state = await load()
     const task = findOne(state, rest.join(' '))
-    delete state.tasks[task.id]
+    // The record of a repeat is what stops the app from writing it again.
+    if (task.seriesId && state.templates?.[task.seriesId]) task.status = 'dropped'
+    else delete state.tasks[task.id]
     await save(state)
     console.log(`Deleted: ${task.title}`)
   },

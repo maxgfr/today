@@ -1,6 +1,7 @@
 import { createContext, use } from 'react'
 import type { AppState } from '../domain/types'
 import type { HistoryAction } from '../domain/history'
+import type { LoadProblem } from './persist'
 
 export type StoreStatus = 'loading' | 'ready'
 
@@ -13,6 +14,8 @@ export type StoreValue = {
   persisted: boolean
   /** True while the last write was refused (storage full) — surfaced in the UI. */
   saveFailed: boolean
+  /** Set when a stored list could not be opened; nothing is saved meanwhile. */
+  problem: LoadProblem | null
 }
 
 /**

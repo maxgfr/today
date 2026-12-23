@@ -134,7 +134,7 @@ no router — the app is small enough that each of those would cost more than it
 - `src/lib/date.ts` — day arithmetic on `YYYY-MM-DD` strings in local time, DST-safe. A task written
   at 23:50 belongs to that evening, not to the UTC day that already rolled over.
 - `src/features/` — one folder per surface.
-- 194 unit tests cover carry-over, recurrence, undo/redo, ordering, date arithmetic, and import
+- 195 unit tests cover carry-over, recurrence, undo/redo, ordering, date arithmetic, and import
   repair — the parts where a bug quietly eats someone's day.
 
 Design decisions live in [`PRODUCT.md`](PRODUCT.md) and [`DESIGN.md`](DESIGN.md).

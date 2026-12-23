@@ -115,7 +115,12 @@ export function createWriter(
       if (before !== null) {
         if (theirs === null) throw new Error('The stored list is in an unknown format')
         if (!same(theirs, before)) {
-          const isOlder = found.revision === revision && older !== null
+          // What a closed page left starts from what it knew, not from there: only a list that
+          // changed by itself, under the same revision, comes from such a version.
+          const isOlder =
+            found.revision === revision &&
+            older !== null &&
+            !same(listIn({ ...found, left: [] }), before)
           next = mergeStates(isOlder ? older! : before, state, theirs)
           if (isOlder) older = theirs
         }

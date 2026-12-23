@@ -161,6 +161,26 @@ describe('keeping what was written', () => {
     next.getByRole('button', { name: 'From the other' })
   })
 
+  it('keeps what a page left when it closed over what was saved here before', async () => {
+    disk.data.set(KEY, list([task('a', 'Alpha')]))
+    const tab = await openTab()
+    await write(tab, 'Bravo')
+    await write(tab, 'Charlie')
+    await settled()
+    // Another tab deletes one of them, renames the other, and closes before it could save.
+    const base = stored()
+    const [bravo, charlie] = ['Bravo', 'Charlie'].map((title) =>
+      Object.values(base.tasks).find((entry) => entry.title === title)!,
+    )
+    const { [bravo!.id]: _deleted, ...rest } = base.tasks
+    const state = { ...base, tasks: { ...rest, [charlie!.id]: { ...charlie!, title: 'Renamed' } } }
+    disk.data.set(`${KEY}:closing:1`, { base, state })
+    await write(tab, 'Delta')
+    await settled()
+
+    expect(titles()).toEqual(['Alpha', 'Delta', 'Renamed'])
+  })
+
   it('keeps both sides when a tab with an older version of the app saves', async () => {
     disk.data.set(KEY, list([task('a', 'Alpha')]))
     const tab = await openTab()

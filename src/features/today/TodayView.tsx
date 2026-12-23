@@ -218,7 +218,7 @@ export function TodayView({
       <p id={CAPTURE_HINT_ID} className="sr-only">
         Type the task, then press Enter. Optional markers: hash tag to label it, exclamation mark
         followed by 1, 2 or 3 to set a priority, tilde followed by a duration such as 30m or 2h to
-        estimate it.
+        estimate it. Pasting a list adds one task per line.
       </p>
 
       <p aria-live="polite" className="sr-only">

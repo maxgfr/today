@@ -39,7 +39,8 @@ data deletes your tasks. That is what **Export JSON** in Settings is for.
 list. A task belongs to a day or it does not exist.
 
 - **Write the day.** Quick capture with `#tag` to label, `!1`–`!3` to rank, `~30m` or `~2h` to
-  estimate. Priorities, tags, steps, notes, and drag to reorder.
+  estimate. Priorities, tags, steps, notes, and drag to reorder. Paste a list, from a mail or a
+  Markdown note, and each line is a task; boxes already ticked are left out.
 - **Nothing rolls over on its own.** Whatever you did not finish is waiting the next morning, with
   its age printed beside it, for a decision: keep it today, push it to tomorrow, or drop it. A pile
   can never grow behind your back.

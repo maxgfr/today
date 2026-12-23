@@ -30,6 +30,8 @@ export type TriageDecision = 'keep' | 'later' | 'drop'
 export type Action =
   | { type: 'hydrate'; state: AppState }
   | { type: 'addTask'; day: DayId; input: string; now: string; position?: 'start' | 'end' }
+  /** A list written elsewhere: one change, which one undo takes back. */
+  | { type: 'addTasks'; day: DayId; inputs: string[]; now: string }
   /** `exact`: the input is the whole task as text, so a marker taken out is taken off. */
   | { type: 'editTask'; id: string; input: string; exact?: boolean }
   | { type: 'setNotes'; id: string; notes: string }
@@ -133,6 +135,13 @@ export function reducer(state: AppState, action: Action): AppState {
       const task = makeTask(action.day, action.input, action.now, order)
       return { ...state, tasks: { ...state.tasks, [task.id]: task } }
     }
+
+    case 'addTasks':
+      return action.inputs.reduce(
+        (next, input) =>
+          reducer(next, { type: 'addTask', day: action.day, input, now: action.now }),
+        state,
+      )
 
     case 'editTask': {
       const parsed = parseInput(action.input)

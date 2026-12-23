@@ -1,6 +1,6 @@
-import { useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useImperativeHandle, useRef, useState, type ClipboardEvent, type Ref } from 'react'
 import { useDispatch } from '../../store/context'
-import { parseInput } from '../../domain/parse'
+import { parseInput, parseList } from '../../domain/parse'
 import { Icon } from '../../ui/Icon'
 import { PriorityMark } from './TaskMeta'
 import { formatEstimate } from './format'
@@ -19,6 +19,8 @@ export type CaptureHandle = { focus: () => void }
  * It keeps focus after Enter: three or four lines usually go in at once, and
  * reaching for the mouse between them is the friction that sends people back to
  * a text file.
+ *
+ * A list pasted from a mail or a note is that many tasks, not one long line.
  *
  * The syntax is taught in three places, none of which is a permanent line of
  * instructions under the input: markers echo live beside the field as you type
@@ -43,6 +45,21 @@ export function Capture({ day, ref }: { day: string; ref?: Ref<CaptureHandle> })
     setValue('')
   }
 
+  const paste = (event: ClipboardEvent<HTMLInputElement>) => {
+    const text = event.clipboardData.getData('text/plain')
+    // One line goes in the field like anywhere else, final line break included.
+    if (!/[\n\r]/.test(text.trim())) return
+    event.preventDefault()
+    // What was typed before pasting goes with the first line, as it would in the field.
+    const field = event.currentTarget
+    const before = value.slice(0, field.selectionStart ?? value.length)
+    const after = value.slice(field.selectionEnd ?? value.length)
+    const inputs = parseList(before + text.trim() + after)
+    if (inputs.length === 0) return
+    dispatch({ type: 'addTasks', day, inputs, now: new Date().toISOString() })
+    setValue('')
+  }
+
   return (
     <form
       onSubmit={(event) => {
@@ -61,6 +78,7 @@ export function Capture({ day, ref }: { day: string; ref?: Ref<CaptureHandle> })
           dir="auto"
           value={value}
           onChange={(event) => setValue(event.target.value)}
+          onPaste={paste}
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
               setValue('')

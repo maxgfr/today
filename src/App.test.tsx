@@ -346,6 +346,25 @@ describe('editing', () => {
     expect(stored().tasks.a!.subtasks[0]!.title).toBe('Sell')
   })
 
+  it('makes a pasted list as many tasks, which one undo takes back', async () => {
+    const tab = await openTab()
+    const field = tab.getByLabelText('Add a task')
+    const paste = (text: string) =>
+      fireEvent.paste(field, { clipboardData: { getData: () => text } })
+    // A single line is left to the field, even copied with its line break.
+    expect(paste('Alpha\n')).toBe(true)
+    expect(tab.queryByRole('button', { name: 'Alpha' })).toBeNull()
+
+    expect(paste('- Alpha #home\n- Bravo\n- [x] Charlie')).toBe(false)
+    expect(tab.queryByRole('button', { name: 'Alpha' })).not.toBeNull()
+    expect(tab.queryByRole('button', { name: 'Bravo' })).not.toBeNull()
+    expect(tab.queryByRole('button', { name: 'Charlie' })).toBeNull()
+
+    fireEvent.keyDown(field, { key: 'z', ctrlKey: true })
+    expect(tab.queryByRole('button', { name: 'Alpha' })).toBeNull()
+    expect(tab.queryByRole('button', { name: 'Bravo' })).toBeNull()
+  })
+
   it('leaves undo to the field while a new task is being written', async () => {
     const tab = await openTab()
     await write(tab, 'Alpha')

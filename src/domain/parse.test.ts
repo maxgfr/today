@@ -1,5 +1,26 @@
 import { describe, expect, it } from 'vitest'
-import { formatInput, parseInput } from './parse'
+import { formatInput, parseInput, parseList } from './parse'
+
+describe('parseList', () => {
+  it('takes one task per line, without bullets, numbers and boxes', () => {
+    const text =
+      'Water the plants\n- Call the bank #admin !1\r\n* [ ] Buy bread\n\n  • Read\n3. Ship it ~2h\n#tag\n'
+    expect(parseList(text)).toEqual([
+      'Water the plants',
+      'Call the bank #admin !1',
+      'Buy bread',
+      'Read',
+      'Ship it ~2h',
+    ])
+  })
+
+  it('leaves out what is already ticked, and keeps a line that only looks like a list', () => {
+    expect(parseList('- [x] Done\n[X] Done too\n-5 degrees: cover the tap\n2 eggs')).toEqual([
+      '-5 degrees: cover the tap',
+      '2 eggs',
+    ])
+  })
+})
 
 describe('parseInput', () => {
   it('keeps a plain title untouched', () => {

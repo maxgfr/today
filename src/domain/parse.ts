@@ -67,6 +67,21 @@ export function parseInput(raw: string): ParsedInput {
   }
 }
 
+const LIST_MARK = /^\s*(?:(?:[-*+•–]|\d+[.)])\s+)?(?:\[([ xX]?)\]\s+)?/u
+
+/**
+ * The tasks of a pasted list, one per line, without its bullets, numbers and
+ * check boxes. A box already ticked is not something left to do: it stays out.
+ */
+export function parseList(text: string): string[] {
+  return text.split(/\r\n|[\n\r]/).flatMap((line) => {
+    const mark = line.match(LIST_MARK)
+    if (mark?.[1]?.toLowerCase() === 'x') return []
+    const task = line.slice(mark?.[0].length ?? 0).trim()
+    return parseInput(task).title === '' ? [] : [task]
+  })
+}
+
 /** Renders a task back into quick-capture syntax, for editing what was parsed. */
 export function formatInput(parsed: ParsedInput): string {
   return [

@@ -48,6 +48,12 @@ describe('parseInput', () => {
     expect(parseInput('Deep work ~2h05').estimateMin).toBe(125)
   })
 
+  it('reads minutes written with their unit after the hours', () => {
+    expect(parseInput('Deep work ~1h30m').estimateMin).toBe(90)
+    expect(parseInput('Deep work ~1h30m').title).toBe('Deep work')
+    expect(parseInput('Deep work ~2h05min').estimateMin).toBe(125)
+  })
+
   it('leaves a mid-word hash alone', () => {
     // "issue#42" is a reference, not a tag.
     expect(parseInput('Fix issue#42').tags).toEqual([])

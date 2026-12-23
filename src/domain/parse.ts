@@ -27,9 +27,10 @@ const PRIORITY = /(?:^|\s)!([1-3])(?=\s|$)/u
  *
  * Without it the app could *print* an estimate it could not read back: durations
  * render as `1h30`, so that is the form people copy, and typing it produced a
- * task called "Thing ~1h30" with no estimate at all.
+ * task called "Thing ~1h30" with no estimate at all. The optional unit after it
+ * takes `~1h30m`, the other common way to write the same thing.
  */
-const ESTIMATE = /(?:^|\s)~(\d+(?:[.,]\d+)?)(m|min|h|hr)?(\d{1,2})?(?=\s|$)/iu
+const ESTIMATE = /(?:^|\s)~(\d+(?:[.,]\d+)?)(m|min|h|hr)?(?:(\d{1,2})(?:m|min)?)?(?=\s|$)/iu
 
 export function parseInput(raw: string): ParsedInput {
   let rest = raw

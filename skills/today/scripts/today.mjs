@@ -102,7 +102,7 @@ const ageLabel = (from, to) => {
 const TAG = /(?:^|\s)#([\p{L}\p{N}][\p{L}\p{N}_-]*)/gu
 const PRIORITY = /(?:^|\s)!([1-3])(?=\s|$)/u
 // The trailing group is what makes `~1h30` readable — the form the app prints.
-const ESTIMATE = /(?:^|\s)~(\d+(?:[.,]\d+)?)(m|min|h|hr)?(\d{1,2})?(?=\s|$)/iu
+const ESTIMATE = /(?:^|\s)~(\d+(?:[.,]\d+)?)(m|min|h|hr)?(?:(\d{1,2})(?:m|min)?)?(?=\s|$)/iu
 
 /** Mirrors `src/domain/parse.ts` exactly. */
 function parseInput(raw) {

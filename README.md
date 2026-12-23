@@ -45,7 +45,8 @@ list. A task belongs to a day or it does not exist.
   can never grow behind your back.
 - **Repeats.** Daily, chosen weekdays, or every N days/weeks. Instances appear as days are opened —
   switching one on today never invents a month of tasks you never saw.
-- **Week.** Seven days side by side. Drag anything onto another day.
+- **Week.** Seven days side by side. Drag anything onto another day (on a phone, hold it first).
+  Opening a task's details also moves it to any date, or deletes it.
 - **Finished work stays reachable.** Completing a task takes it out of the list — the list is what is
   left to do — and into a **Done** drawer for that day. From there you can put it back, or delete it
   for good.
@@ -83,8 +84,12 @@ to drop.
 ## Your data
 
 Everything lives in one JSON document. **Settings → Export JSON** hands you the whole thing, indented
-and readable — no proprietary envelope, no compression. Import restores it. Delete everything wipes
-it, locally, with nothing sent anywhere on the way out.
+and readable — no proprietary envelope, no compression. Import restores it: the file replaces your
+list, so you are asked first, and you can put back what was there until you leave Settings. Delete
+everything wipes it, locally, with nothing sent anywhere on the way out.
+
+Two tabs open on the same list keep each other's changes. A stored list that cannot be read, or that
+a newer version wrote, is left as it is and the app says so; nothing is saved over it.
 
 ```json
 {
@@ -98,7 +103,8 @@ it, locally, with nothing sent anywhere on the way out.
 ```
 
 The importer is deliberately forgiving: a malformed task is dropped, not treated as grounds for
-rejecting the file. Losing one bad row beats losing a year of history.
+rejecting the file. Losing one bad row beats losing a year of history, and the app tells you how many
+it had to leave out.
 
 ## Running it yourself
 
@@ -124,7 +130,7 @@ no router — the app is small enough that each of those would cost more than it
 - `src/lib/date.ts` — day arithmetic on `YYYY-MM-DD` strings in local time, DST-safe. A task written
   at 23:50 belongs to that evening, not to the UTC day that already rolled over.
 - `src/features/` — one folder per surface.
-- 151 unit tests cover carry-over, recurrence, undo/redo, ordering, date arithmetic, and import
+- 177 unit tests cover carry-over, recurrence, undo/redo, ordering, date arithmetic, and import
   repair — the parts where a bug quietly eats someone's day.
 
 Design decisions live in [`PRODUCT.md`](PRODUCT.md) and [`DESIGN.md`](DESIGN.md).

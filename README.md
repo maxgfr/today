@@ -5,7 +5,7 @@ the only way that counts: there is no server to send anything to.
 
 **[today.maxgfr.fr](https://today.maxgfr.fr/)**
 
-![The day view, light theme](docs/screenshots/today-light.png)
+[![Demo: yesterday's leftovers are sorted, a task is written with its tag and time, one is dragged to Saturday, and the day ends cleared](docs/demo.webp)](https://today.maxgfr.fr/)
 
 Run it from a conversation too — `npx skills add maxgfr/today` ([details](#manage-it-from-an-agent)).
 

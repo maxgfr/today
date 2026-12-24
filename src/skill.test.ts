@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { reducer } from './domain/reducer'
+import { currentStreak } from './domain/selectors'
 import { emptyState, type AppState, type Task } from './domain/types'
 import { addDays, today as todayId } from './lib/date'
 
@@ -93,5 +94,16 @@ describe('the command line', () => {
     write(state)
     run('rm', 'plants')
     expect(read().tasks).toEqual(reducer(state, { type: 'deleteTask', id: `daily:${today}` }).tasks)
+  })
+
+  it('counts a streak of more than a year', () => {
+    const state = listOf(
+      ...Array.from({ length: 400 }, (_, i) =>
+        task(`t${i}`, addDays(today, -i), { status: 'done' }),
+      ),
+    )
+    write(state)
+    expect(currentStreak(state, today)).toBe(400)
+    expect(run('stats')).toContain('400 day streak')
   })
 })

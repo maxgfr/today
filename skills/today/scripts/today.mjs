@@ -551,14 +551,10 @@ const commands = {
     // Same rule as the app: an empty day is skipped, not counted against you,
     // and an unfinished today does not break a run that is still in progress.
     let streak = 0
-    let cursor = todayId()
-    for (let i = 0; i < 366; i++) {
-      const entry = byDay.get(cursor)
-      if (entry && entry.total > 0) {
-        if (entry.done === entry.total) streak += 1
-        else if (cursor !== todayId()) break
-      }
-      cursor = addDays(cursor, -1)
+    const days = [...byDay].filter(([day]) => day <= todayId())
+    for (const [day, entry] of days.sort(([a], [b]) => b.localeCompare(a))) {
+      if (entry.done === entry.total) streak += 1
+      else if (day !== todayId()) break
     }
 
     console.log('')

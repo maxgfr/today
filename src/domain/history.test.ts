@@ -270,4 +270,18 @@ describe('undo beside another tab', () => {
     expect(undone.present.tasks).toEqual({})
     expect(titles(step(undone, { type: 'redo' }))).toEqual(['Standup'])
   })
+
+  it('keeps the task of a repeat that was renamed there', () => {
+    const added = step(start(), {
+      type: 'addTemplate',
+      title: 'Standup',
+      rule: { kind: 'daily' },
+      startDay: MONDAY,
+      now: NOW,
+    })
+    const opened = step(added, { type: 'materialise', day: MONDAY, now: NOW })
+    const [id] = Object.keys(opened.present.tasks)
+    const after = elsewhere(opened, { type: 'editTask', id: id!, input: 'Standup with Ann' })
+    expect(titles(step(after, { type: 'undo' }))).toEqual(['Standup with Ann'])
+  })
 })

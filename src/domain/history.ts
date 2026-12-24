@@ -36,9 +36,10 @@ function withoutInstances({ before, after }: Step, state: AppState): AppState {
   const gone = Object.keys(after.templates).filter((id) => !(id in before.templates))
   if (gone.length === 0) return state
   const tasks = Object.entries(state.tasks).filter(
-    ([, { seriesId, status, notes, subtasks }]) =>
+    ([, { seriesId, title, status, notes, subtasks }]) =>
       seriesId === null ||
       !gone.includes(seriesId) ||
+      title !== after.templates[seriesId]!.title ||
       status !== 'open' ||
       notes !== '' ||
       subtasks.length > 0,

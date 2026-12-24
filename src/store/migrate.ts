@@ -17,7 +17,6 @@
  */
 
 import { isValidDayId } from '../lib/date'
-import { newId } from '../lib/id'
 import { instanceId } from '../domain/recurrence'
 import { CURRENT_VERSION } from '../domain/types'
 import type {
@@ -69,6 +68,17 @@ const tags = (value: unknown): string[] =>
 
 const dayOrNull = (value: unknown): string | null => (isValidDayId(value) ? value : null)
 
+/**
+ * This id, or one made from it when there is none or it is taken. Never a random one: the same blob
+ * is read again at each opening and by each tab, and another id would be another record to them.
+ */
+function uniqueId(own: string, isTaken: (id: string) => boolean): string {
+  const base = own || 'unnamed'
+  let id = base
+  for (let n = 2; isTaken(id); n++) id = `${base}-${n}`
+  return id
+}
+
 function subtasks(value: unknown): Subtask[] {
   if (!Array.isArray(value)) return []
   const seen = new Set<string>()
@@ -76,8 +86,7 @@ function subtasks(value: unknown): Subtask[] {
     const title = str(raw.title).trim()
     if (title === '') return []
     // Two steps with one id would be ticked and deleted together.
-    const own = str(raw.id)
-    const id = own === '' || seen.has(own) ? newId() : own
+    const id = uniqueId(str(raw.id), (taken) => seen.has(taken))
     seen.add(id)
     return [{ id, title, done: bool(raw.done) }]
   })
@@ -94,7 +103,7 @@ function task(value: unknown, now: string): Task | null {
   if (title === '' || !isValidDayId(day)) return null
 
   return {
-    id: str(value.id) || newId(),
+    id: str(value.id),
     title,
     notes: str(value.notes),
     status: status(value.status),
@@ -142,7 +151,7 @@ function template(value: unknown, now: string): RecurringTemplate | null {
   if (title === '' || parsedRule === null || !isValidDayId(startDay)) return null
 
   return {
-    id: str(value.id) || newId(),
+    id: str(value.id),
     title,
     priority: priority(value.priority),
     tags: tags(value.tags),
@@ -164,7 +173,7 @@ function collect<T extends { id: string }>(value: unknown, parse: (raw: unknown)
     const parsed = parse(raw)
     if (!parsed) continue
     // Two records with one id are two records: keep both.
-    if (Object.hasOwn(out, parsed.id)) parsed.id = newId()
+    parsed.id = uniqueId(parsed.id, (taken) => Object.hasOwn(out, taken))
     out[parsed.id] = parsed
   }
   return out

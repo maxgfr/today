@@ -134,6 +134,28 @@ describe('migrate — repairing', () => {
     expect(after.tasks.a!.subtasks.map((step) => step.title)).toEqual(['Two'])
   })
 
+  it('gives what lacks an id of its own the same one at every reading', () => {
+    // Two tabs, or two openings, compare what they read: another id is another step.
+    const step = { id: 's', title: 'Step' }
+    const read = () =>
+      migrate(
+        {
+          version: 1,
+          tasks: [
+            { id: 'a', title: 'One', day: MONDAY, subtasks: [step, step, { title: 'No id' }] },
+            { id: 'a', title: 'Two', day: MONDAY },
+            { title: 'No id', day: MONDAY },
+            { title: 'No id either', day: MONDAY },
+          ],
+          templates: [{ title: 'No id', rule: { kind: 'daily' }, startDay: MONDAY }],
+        },
+        NOW,
+      )!
+    expect(read()).toEqual(read())
+    expect(Object.keys(read().tasks)).toHaveLength(4)
+    expect(new Set(read().tasks.a!.subtasks.map((s) => s.id)).size).toBe(3)
+  })
+
   it('reads tasks as a record or as an array', () => {
     const asRecord = migrate(
       { version: 1, tasks: { a: { id: 'a', title: 'X', day: MONDAY } } },

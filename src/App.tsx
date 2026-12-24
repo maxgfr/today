@@ -3,7 +3,7 @@ import { StoreProvider } from './store/StoreProvider'
 import { useAppState, useDispatch, useStore } from './store/context'
 import { useToday } from './app/useToday'
 import { useRoute, navigate } from './app/router'
-import { useThemeEffect } from './app/theme'
+import { resolveTheme, useThemeEffect } from './app/theme'
 import { useShortcuts } from './app/shortcuts'
 import { needsTriage } from './domain/reducer'
 import { noFilters, type Filters } from './domain/selectors'
@@ -76,6 +76,7 @@ function Board() {
   }, [dispatch, announce])
 
   useThemeEffect(state.settings.theme)
+  const otherTheme = resolveTheme(state.settings.theme) === 'dark' ? 'light' : 'dark'
 
   const day = route.name === 'today' ? route.day : today
 
@@ -188,10 +189,9 @@ function Board() {
       },
       {
         id: 'theme',
-        label: `Switch to ${state.settings.theme === 'dark' ? 'light' : 'dark'} theme`,
-        icon: state.settings.theme === 'dark' ? 'sun' : 'moon',
-        run: () =>
-          dispatch({ type: 'setTheme', theme: state.settings.theme === 'dark' ? 'light' : 'dark' }),
+        label: `Switch to ${otherTheme} theme`,
+        icon: otherTheme === 'light' ? 'sun' : 'moon',
+        run: () => dispatch({ type: 'setTheme', theme: otherTheme }),
       },
       {
         id: 'help',
@@ -201,7 +201,7 @@ function Board() {
         run: () => setHelpOpen(true),
       },
     ],
-    [day, today, goToDay, writeTask, dispatch, undo, redo, state.settings.theme],
+    [day, today, goToDay, writeTask, dispatch, undo, redo, otherTheme],
   )
 
   useShortcuts(

@@ -1,6 +1,12 @@
 import { useEffect } from 'react'
 import type { Theme } from '../domain/types'
 
+const systemDark = () => window.matchMedia('(prefers-color-scheme: dark)')
+
+/** The theme on screen: the one chosen, or the one of the system. */
+export const resolveTheme = (theme: Theme): 'light' | 'dark' =>
+  theme === 'system' ? (systemDark().matches ? 'dark' : 'light') : theme
+
 /**
  * Writes the resolved theme onto the document root.
  *
@@ -11,10 +17,10 @@ import type { Theme } from '../domain/types'
  */
 export function useThemeEffect(theme: Theme): void {
   useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const media = systemDark()
 
     const apply = () => {
-      const resolved = theme === 'system' ? (media.matches ? 'dark' : 'light') : theme
+      const resolved = resolveTheme(theme)
       document.documentElement.dataset.theme = resolved
 
       const colour = resolved === 'dark' ? '#0b0b0c' : '#f2efe9'

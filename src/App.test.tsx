@@ -104,6 +104,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+  vi.restoreAllMocks()
 })
 
 describe('keeping what was written', () => {
@@ -411,6 +412,22 @@ describe('editing', () => {
     expect(Object.values(stored().tasks).map((entry) => [entry.title, entry.day])).toEqual([
       ['Alpha', addDays(DAY, 1)],
     ])
+  })
+})
+
+describe('the theme command', () => {
+  it('leaves the dark theme that the system chose', async () => {
+    const inSystem = window.matchMedia
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      ...inSystem(query),
+      matches: query.includes('dark'),
+    }))
+    const tab = await openTab()
+    expect(document.documentElement.dataset.theme).toBe('dark')
+
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
+    await userEvent.type(tab.getByRole('combobox', { hidden: true }), 'theme{Enter}')
+    expect(document.documentElement.dataset.theme).toBe('light')
   })
 })
 

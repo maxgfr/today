@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { reducer } from './domain/reducer'
 import { emptyState, type AppState, type Task } from './domain/types'
 import { addDays, today as todayId } from './lib/date'
 
@@ -61,5 +62,36 @@ describe('the command line', () => {
     write(listOf(task('old', yesterday), task('new', today)))
     run('carry', 'plants', 'drop')
     expect(read().tasks).toMatchObject({ old: { status: 'dropped' }, new: { status: 'open' } })
+  })
+
+  it('keeps only the record of a deleted repeat, like the app', () => {
+    const repeat = {
+      id: 'daily',
+      title: 'Water the plants',
+      rule: { kind: 'daily' as const },
+      startDay: yesterday,
+      active: true,
+      createdAt: '2026-08-01T08:00:00.000Z',
+      tags: ['home'],
+      priority: 1 as const,
+    }
+    const state = {
+      ...listOf(
+        task(`daily:${today}`, today, {
+          title: 'Water the plants of Ann',
+          notes: 'The key is under the mat',
+          subtasks: [{ id: 's', title: 'Balcony', done: true }],
+          tags: ['home'],
+          priority: 1,
+          estimateMin: 20,
+          carriedFrom: yesterday,
+          seriesId: 'daily',
+        }),
+      ),
+      templates: { daily: repeat },
+    }
+    write(state)
+    run('rm', 'plants')
+    expect(read().tasks).toEqual(reducer(state, { type: 'deleteTask', id: `daily:${today}` }).tasks)
   })
 })

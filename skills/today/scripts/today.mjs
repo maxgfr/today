@@ -419,8 +419,23 @@ const commands = {
     const state = await load()
     const task = findOne(state, rest.join(' '))
     // The record of a repeat is what stops the app from writing it again.
-    if (task.seriesId && state.templates?.[task.seriesId]) task.status = 'dropped'
-    else delete state.tasks[task.id]
+    // Only that record stays, as in the app; what was written in the task goes.
+    const template = state.templates?.[task.seriesId]
+    if (template) {
+      state.tasks[task.id] = {
+        ...task,
+        title: template.title,
+        notes: '',
+        status: 'dropped',
+        order: 0,
+        priority: 0,
+        tags: [],
+        subtasks: [],
+        estimateMin: null,
+        completedAt: null,
+        carriedFrom: null,
+      }
+    } else delete state.tasks[task.id]
     await save(state)
     console.log(`Deleted: ${task.title}`)
   },

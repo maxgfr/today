@@ -65,6 +65,15 @@ describe('the command line', () => {
     expect(read().tasks).toMatchObject({ old: { status: 'dropped' }, new: { status: 'open' } })
   })
 
+  it('drops everything left over only when told `all`', () => {
+    write(listOf(task('old', yesterday), task('older', addDays(today, -2))))
+    expect(() => run('carry', 'drop')).toThrow('today carry all drop')
+    expect(read().tasks).toMatchObject({ old: { status: 'open' }, older: { status: 'open' } })
+
+    run('carry', 'all', 'drop')
+    expect(read().tasks).toMatchObject({ old: { status: 'dropped' }, older: { status: 'dropped' } })
+  })
+
   it('keeps only the record of a deleted repeat, like the app', () => {
     const repeat = {
       id: 'daily',

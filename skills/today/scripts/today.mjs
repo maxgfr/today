@@ -478,6 +478,10 @@ const commands = {
 
     const state = await load()
     const query = rest.slice(0, -1).join(' ')
+    // A forgotten title must not retire the whole pile: moving it is one more `carry`, this is not.
+    if (decision === 'drop' && query.trim() === '') {
+      fail('drop which one? pass part of its title, or run: today carry all drop')
+    }
 
     const targets =
       query.trim() === '' || query.trim().toLowerCase() === 'all'

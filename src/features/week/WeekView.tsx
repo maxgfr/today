@@ -59,19 +59,23 @@ const WeekTask = ({ task }: { task: Task }) => {
             dispatch({ type: 'toggleTask', id: task.id, now: new Date().toISOString() })
           }
         />
-        <button
-          type="button"
-          {...attributes}
-          {...listeners}
-          dir="auto"
-          aria-label={`Move ${task.title} to another day`}
-          className={`min-w-0 flex-1 cursor-grab py-1 text-left text-[0.8125rem] leading-snug wrap-anywhere select-none active:cursor-grabbing ${
-            done ? 'text-ink-muted line-through decoration-accent' : 'text-ink'
-          }`}
-        >
-          {task.title}
-        </button>
-        <PriorityMark priority={task.priority} />
+        {/* The mark goes under the title: beside it, a column of a seventh of the page
+            is left too narrow for a word, and splits it. */}
+        <div className="flex min-w-0 flex-1 flex-col items-start">
+          <button
+            type="button"
+            {...attributes}
+            {...listeners}
+            dir="auto"
+            aria-label={`Move ${task.title} to another day`}
+            className={`w-full cursor-grab py-1 text-left text-[0.8125rem] leading-snug wrap-anywhere select-none active:cursor-grabbing ${
+              done ? 'text-ink-muted line-through decoration-accent' : 'text-ink'
+            }`}
+          >
+            {task.title}
+          </button>
+          <PriorityMark priority={task.priority} />
+        </div>
       </div>
     </li>
   )

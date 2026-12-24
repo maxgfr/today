@@ -226,12 +226,16 @@ const carriedOver = (state, day = todayId()) =>
  * Finds the one task a query means, and refuses rather than guessing when it is
  * ambiguous — silently acting on the wrong task is the one failure mode that
  * costs more than an error message.
+ *
+ * `preferred` are the tasks the command is about, looked through before the rest.
  */
-function findOne(state, query) {
+function findOne(state, query, preferred = []) {
   if (!query) fail('which task? pass part of its title')
 
   const needle = query.trim().toLowerCase()
-  const candidates = live(state).filter((task) => task.title.toLowerCase().includes(needle))
+  const matching = (tasks) => tasks.filter((task) => task.title.toLowerCase().includes(needle))
+  const first = matching(preferred)
+  const candidates = first.length > 0 ? first : matching(live(state))
 
   if (candidates.length === 0) fail(`nothing matches "${query}"`)
   if (candidates.length === 1) return candidates[0]
@@ -463,7 +467,7 @@ const commands = {
     const targets =
       query.trim() === '' || query.trim().toLowerCase() === 'all'
         ? carriedOver(state, todayId())
-        : [findOne(state, query)]
+        : [findOne(state, query, carriedOver(state, todayId()))]
 
     if (targets.length === 0) return console.log('Nothing left over to carry.')
 

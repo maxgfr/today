@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { emptyState, type AppState, type Task } from './domain/types'
-import { today as todayId } from './lib/date'
+import { addDays, today as todayId } from './lib/date'
 
 /** The command line of `skills/today`, which has to do what the app does. */
 const SCRIPT = join(process.cwd(), 'skills/today/scripts/today.mjs')
@@ -20,6 +20,7 @@ beforeEach(() => {
 afterEach(() => rmSync(folder, { recursive: true, force: true }))
 
 const today = todayId()
+const yesterday = addDays(today, -1)
 
 const task = (id: string, day: string, more: Partial<Task> = {}): Task => ({
   id,
@@ -54,5 +55,11 @@ describe('the command line', () => {
     write({ app: 'today', exportedAt: '2026-08-03T10:00:00.000Z', ...listOf() })
     run('add', 'Call the bank')
     expect(read().exportedAt > '2026-08-03T10:00:00.000Z').toBe(true)
+  })
+
+  it('carries what is left over, not the task of the same name written for today', () => {
+    write(listOf(task('old', yesterday), task('new', today)))
+    run('carry', 'plants', 'drop')
+    expect(read().tasks).toMatchObject({ old: { status: 'dropped' }, new: { status: 'open' } })
   })
 })

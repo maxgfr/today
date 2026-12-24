@@ -200,7 +200,7 @@ async function save(state) {
   await mkdir(dirname(STORE), { recursive: true })
   // The app writes `app` and `exportedAt` on export; keeping them means the file
   // stays importable and says when it was last touched.
-  const out = { app: 'today', exportedAt: new Date().toISOString(), ...state }
+  const out = { ...state, app: 'today', exportedAt: new Date().toISOString() }
   await writeFile(STORE, `${JSON.stringify(out, null, 2)}\n`)
 }
 

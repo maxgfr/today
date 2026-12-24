@@ -1,0 +1,58 @@
+// @vitest-environment node
+/// <reference types="node" />
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { emptyState, type AppState, type Task } from './domain/types'
+import { today as todayId } from './lib/date'
+
+/** The command line of `skills/today`, which has to do what the app does. */
+const SCRIPT = join(process.cwd(), 'skills/today/scripts/today.mjs')
+
+let folder: string
+let file: string
+beforeEach(() => {
+  folder = mkdtempSync(join(tmpdir(), 'today-'))
+  file = join(folder, 'today.json')
+})
+afterEach(() => rmSync(folder, { recursive: true, force: true }))
+
+const today = todayId()
+
+const task = (id: string, day: string, more: Partial<Task> = {}): Task => ({
+  id,
+  title: 'Water the plants',
+  notes: '',
+  status: 'open',
+  day,
+  order: 1024,
+  priority: 0,
+  tags: [],
+  subtasks: [],
+  estimateMin: null,
+  createdAt: '2026-08-01T08:00:00.000Z',
+  completedAt: null,
+  carriedFrom: null,
+  seriesId: null,
+  ...more,
+})
+
+const listOf = (...tasks: Task[]): AppState => ({
+  ...emptyState(),
+  tasks: Object.fromEntries(tasks.map((one) => [one.id, one])),
+})
+
+const write = (content: object) => writeFileSync(file, JSON.stringify(content))
+const read = () => JSON.parse(readFileSync(file, 'utf8')) as AppState & { exportedAt: string }
+const run = (...args: string[]) =>
+  execFileSync(process.execPath, [SCRIPT, ...args, '--file', file], { encoding: 'utf8' })
+
+describe('the command line', () => {
+  it('says when the file was last touched', () => {
+    write({ app: 'today', exportedAt: '2026-08-03T10:00:00.000Z', ...listOf() })
+    run('add', 'Call the bank')
+    expect(read().exportedAt > '2026-08-03T10:00:00.000Z').toBe(true)
+  })
+})
